@@ -1,18 +1,14 @@
 name: Production smoke test
 
-# Continuously verifies the production deployment stays in its safe state:
+# Verifies a live deployment is in a safe state:
 #   • /api/health is 200 with a healthy Mongo ping
 #   • /bootstrap and /api/admin/bootstrap are 404 (no open bootstrap)
 #   • /api/auth/register is 403 (public registration disabled)
 #   • /login renders
 #
-# Runs on a schedule and can be triggered manually. A failed run surfaces in
-# the repo's Actions tab and (with default settings) emails the committers —
-# investigate after two consecutive red runs.
+# Triggered manually via Actions → Run workflow when verifying a live environment.
 
 on:
-  schedule:
-    - cron: '*/30 * * * *' # every 30 minutes
   workflow_dispatch:
     inputs:
       base_url:
@@ -32,7 +28,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
       - name: Run production smoke checks
