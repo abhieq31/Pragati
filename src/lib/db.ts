@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { sanitizeMongoUri } from '@/lib/mongoUri';
 
 let cached: {
   conn: typeof mongoose | null;
@@ -21,7 +22,10 @@ function databaseFromUri(uri: string): string | undefined {
   const afterScheme = uri.replace(/^mongodb(\+srv)?:\/\//i, '');
   const slash = afterScheme.indexOf('/');
   if (slash === -1) return undefined;
-  const db = afterScheme.slice(slash + 1).split('?')[0].trim();
+  const db = afterScheme
+    .slice(slash + 1)
+    .split('?')[0]
+    .trim();
   return db || undefined;
 }
 
@@ -48,7 +52,8 @@ function resolveDatabaseName(uri?: string): string {
 }
 
 async function resolveUri(): Promise<string> {
-  const uri = process.env.MONGODB_URI;
+  const rawUri = process.env.MONGODB_URI;
+  const uri = rawUri ? sanitizeMongoUri(rawUri) : '';
 
   if (uri) return uri;
 
@@ -66,16 +71,13 @@ async function resolveUri(): Promise<string> {
         },
       });
 
-      console.log(
-        `[db] in-memory Mongo @ ${g.__mongoMemoryServer.getUri()}`,
-      );
+      console.log(`[db] in-memory Mongo @ ${g.__mongoMemoryServer.getUri()}`);
     }
 
     return g.__mongoMemoryServer.getUri();
   }
 
-  const where =
-    process.env.NODE_ENV === 'production' ? '[CONFIG]' : '[db]';
+  const where = process.env.NODE_ENV === 'production' ? '[CONFIG]' : '[db]';
 
   throw new Error(
     `${where} MONGODB_URI is not set. Configure it in the hosting dashboard, ` +
@@ -86,7 +88,7 @@ async function resolveUri(): Promise<string> {
 function assertProductionConfig() {
   if (process.env.NODE_ENV !== 'production') return;
 
-  const secret = process.env.JWT_SECRET;
+  const secret = process.env.JWT_SECRET?.trim();
 
   if (!secret || secret.length < 16) {
     throw new Error(
@@ -100,7 +102,16 @@ function assertProductionConfig() {
 export async function connectDB(): Promise<typeof mongoose> {
   assertProductionConfig();
 
-  if (cached.conn) return cached.conn;
+  if (cached.conn) {
+    const state = cached.conn.connection?.readyState;
+    if (state === undefined || state === 1) return cached.conn;
+    // Disconnected (0) or disconnecting (3) on a warm serverless instance —
+    // discard stale handle so the request reconnects cleanly.
+    if (state !== 2) {
+      cached.conn = null;
+      cached.promise = null;
+    }
+  }
 
   if (!cached.promise) {
     cached.promise = resolveUri().then(async (uri) => {
@@ -119,11 +130,7 @@ export async function connectDB(): Promise<typeof mongoose> {
         heartbeatFrequencyMS: 10000,
       });
 
-      console.log(
-        `[db] connected to database: ${
-          connection.connection.db?.databaseName || 'unknown'
-        }`,
-      );
+      console.log(`[db] connected to database: ${connection.connection.db?.databaseName || 'unknown'}`);
 
       return connection;
     });

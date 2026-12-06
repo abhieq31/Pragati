@@ -11,6 +11,7 @@ export interface CaptureInput {
   statusCode?: number;
   userId?: string | null;
   userName?: string | null;
+  skipDb?: boolean;
 }
 
 /**
@@ -65,6 +66,10 @@ async function notifyWebhook(input: CaptureInput & { message: string }): Promise
 export async function captureError(input: CaptureInput): Promise<void> {
   try {
     const message = (input.message || 'Unknown error').slice(0, 1000);
+    if (input.skipDb) {
+      void notifyWebhook({ ...input, message });
+      return;
+    }
     await connectDB();
 
     // Roll up an identical, recent, unacknowledged signature.

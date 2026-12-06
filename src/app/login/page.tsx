@@ -192,6 +192,7 @@ export default function LoginPage() {
   // a bad MONGODB_URI): without it, an empty-but-unreachable workspace shows
   // a normal Sign in that can never succeed, and no clue why.
   const [dbDown, setDbDown] = useState(false);
+  const [dbReason, setDbReason] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -235,9 +236,23 @@ export default function LoginPage() {
     api<{ initialized: boolean }>('/system/status')
       .then((d) => {
         setDbDown(false);
+        setDbReason(null);
         if (!d.initialized) setMode('setup');
       })
-      .catch(() => setDbDown(true));
+      .catch(() => {
+        setDbDown(true);
+        fetch('/api/health', { cache: 'no-store' })
+          .then((res) => res.json().catch(() => null))
+          .then((health) => {
+            if (health?.ok === true) {
+              setDbDown(false);
+              setDbReason(null);
+            } else if (typeof health?.reason === 'string') {
+              setDbReason(health.reason);
+            }
+          })
+          .catch(() => {});
+      });
     // Auto-switch to PIN pad for trusted devices — no opt-in button needed.
     api<{
       trusted: boolean;
@@ -621,10 +636,47 @@ export default function LoginPage() {
                     <strong>Can’t reach the database.</strong> Sign-in won’t work until it’s back.
                   </div>
                   <div className="text-[12px] text-amber-700/90 leading-snug mt-1.5">
-                    Fresh deployment? Check <code className="font-mono">MONGODB_URI</code> and your Atlas{' '}
-                    <em>Network Access</em> (allow <code className="font-mono">0.0.0.0/0</code>), then
-                    redeploy. <code className="font-mono">/api/health</code> flips to{' '}
-                    <code className="font-mono">ok</code> when it's fixed.
+                    {dbReason === 'auth_failed' ? (
+                      <>
+                        Database credentials were rejected (<code className="font-mono">auth_failed</code>).
+                        Update the Atlas user password in <code className="font-mono">MONGODB_URI</code> on
+                        Vercel (ensure <code className="font-mono">&lt; &gt;</code> brackets are removed) and
+                        redeploy.
+                      </>
+                    ) : dbReason === 'invalid_uri' ? (
+                      <>
+                        <code className="font-mono">MONGODB_URI</code> could not be parsed (
+                        <code className="font-mono">invalid_uri</code>). Verify your{' '}
+                        <code className="font-mono">mongodb+srv://</code> connection string in Vercel
+                        environment variables and redeploy.
+                      </>
+                    ) : dbReason === 'dns_not_found' ? (
+                      <>
+                        Cluster SRV/DNS record not found (<code className="font-mono">dns_not_found</code>).
+                        Resume your MongoDB Atlas cluster if paused, or update{' '}
+                        <code className="font-mono">MONGODB_URI</code> on Vercel.
+                      </>
+                    ) : dbReason === 'missing_uri' || dbReason === 'missing_jwt_secret' ? (
+                      <>
+                        Required environment variable (<code className="font-mono">{dbReason}</code>) is
+                        missing in the hosting dashboard. Add it and redeploy.
+                      </>
+                    ) : dbReason === 'permission_denied' ? (
+                      <>
+                        Atlas database user lacks read/write access on the target database (
+                        <code className="font-mono">permission_denied</code>). Grant{' '}
+                        <code className="font-mono">readWriteAnyDatabase</code> or role access on the target
+                        database.
+                      </>
+                    ) : (
+                      <>
+                        Check <code className="font-mono">MONGODB_URI</code>, resume your Atlas cluster if
+                        paused, and ensure Atlas <em>Network Access</em> allows{' '}
+                        <code className="font-mono">0.0.0.0/0</code>.{' '}
+                        <code className="font-mono">/api/health</code> flips to{' '}
+                        <code className="font-mono">ok</code> once connected.
+                      </>
+                    )}
                   </div>
                 </div>
               )}

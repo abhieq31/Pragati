@@ -30,12 +30,14 @@
  */
 import 'dotenv/config';
 import { MongoClient } from 'mongodb';
+import { sanitizeMongoUri } from '../src/lib/mongoUri';
 
 const TARGET_DB = process.env.MONGODB_DATABASE?.trim() || 'pragati';
 const SYSTEM_DBS = new Set(['admin', 'local', 'config']);
 
 function requireUri(): string {
-  const uri = process.env.MONGODB_URI;
+  const rawUri = process.env.MONGODB_URI;
+  const uri = rawUri ? sanitizeMongoUri(rawUri) : '';
   if (!uri) {
     console.error(
       '[doctor] MONGODB_URI is not set. Provide your Atlas connection string, e.g.\n' +
@@ -81,7 +83,8 @@ async function survey(client: MongoClient) {
         .find({}, { projection: { email: 1, role: 1 } })
         .limit(5)
         .toArray();
-      for (const s of sample) console.log(`        · ${(s.email ?? '(no email)').padEnd(34)} ${s.role ?? ''}`);
+      for (const s of sample)
+        console.log(`        · ${(s.email ?? '(no email)').padEnd(34)} ${s.role ?? ''}`);
     }
   }
 
@@ -125,7 +128,9 @@ async function migrate(client: MongoClient, sourceName: string, confirm: boolean
       // Count how many would be new (not already present in target by _id).
       const ids = docs.map((d) => d._id);
       const existing = await tgtColl.countDocuments({ _id: { $in: ids as any } });
-      console.log(`  ${name.padEnd(24)} ${docs.length} docs → ${docs.length - existing} new, ${existing} already present`);
+      console.log(
+        `  ${name.padEnd(24)} ${docs.length} docs → ${docs.length - existing} new, ${existing} already present`,
+      );
       continue;
     }
 
@@ -139,7 +144,9 @@ async function migrate(client: MongoClient, sourceName: string, confirm: boolean
       },
     }));
     const res = await tgtColl.bulkWrite(ops, { ordered: false });
-    console.log(`  ${name.padEnd(24)} ${docs.length} docs → ${res.upsertedCount} inserted, ${docs.length - res.upsertedCount} already present`);
+    console.log(
+      `  ${name.padEnd(24)} ${docs.length} docs → ${res.upsertedCount} inserted, ${docs.length - res.upsertedCount} already present`,
+    );
   }
 
   if (!confirm) {

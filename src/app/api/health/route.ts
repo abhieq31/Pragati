@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import mongoose from 'mongoose';
 import { connectDB } from '@/lib/db';
+import { classifyDbError } from '@/lib/mongoUri';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,17 +22,19 @@ export async function GET() {
   const start = Date.now();
   try {
     await connectDB();
+    const db = mongoose.connection.db;
+    if (!db) throw new Error('db handle unavailable');
     await Promise.race([
-      mongoose.connection.db?.admin().ping(),
+      db.admin().ping(),
       new Promise((_, reject) => setTimeout(() => reject(new Error('ping timeout')), 2000)),
     ]);
     return NextResponse.json(
       { ok: true, db: 'up', latencyMs: Date.now() - start },
       { status: 200, headers: { 'Cache-Control': 'no-store' } },
     );
-  } catch {
+  } catch (err) {
     return NextResponse.json(
-      { ok: false, db: 'down' },
+      { ok: false, db: 'down', reason: classifyDbError(err) },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },
     );
   }

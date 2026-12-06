@@ -108,7 +108,7 @@ export function configuredAdminEmail(): string | null {
 const DEV_SECRET_FALLBACK = 'dev-secret-change-me';
 
 function getSecret(): string {
-  const env = process.env.JWT_SECRET;
+  const env = process.env.JWT_SECRET?.trim();
   if (env && env.length >= 16) return env;
   if (process.env.NODE_ENV !== 'production') return DEV_SECRET_FALLBACK;
   throw new Error(
@@ -358,9 +358,7 @@ const MUST_CHANGE_PASSWORD_ALLOWLIST = [
 ];
 
 function isAllowedDuringForcedPasswordChange(pathname: string): boolean {
-  return MUST_CHANGE_PASSWORD_ALLOWLIST.some(
-    (p) => pathname === p || pathname.startsWith(p + '/'),
-  );
+  return MUST_CHANGE_PASSWORD_ALLOWLIST.some((p) => pathname === p || pathname.startsWith(p + '/'));
 }
 
 export async function requireUser(req: NextRequest) {

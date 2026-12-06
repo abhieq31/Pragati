@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { ZodError, ZodSchema } from 'zod';
 import { captureError } from '@/lib/errorMonitor';
+import { classifyDbError, isDbInfraError } from '@/lib/mongoUri';
 
 export function ok<T>(data: T, init?: ResponseInit) {
   return NextResponse.json(data, init);
@@ -68,13 +69,16 @@ export function handleError(e: unknown) {
   }
   console.error('[handleError]', e);
   const raw = e instanceof Error ? e.message : 'Internal error';
+  const infra = isDbInfraError(e) || isInfraError(raw);
 
   // Capture for admin monitoring (best-effort, non-blocking, never throws).
+  // Skip writing to Mongo when the database itself is what failed.
   void captureError({
     source: 'server',
     message: raw,
     stack: e instanceof Error ? e.stack : undefined,
-    statusCode: 500,
+    statusCode: infra ? 503 : 500,
+    skipDb: infra,
   });
 
   if (isCastError(e)) {
@@ -88,13 +92,23 @@ export function handleError(e: unknown) {
     return NextResponse.json({ error: validationMsg }, { status: 400 });
   }
 
+  if (infra) {
+    return NextResponse.json(
+      {
+        error:
+          'The database is temporarily unreachable. Please try again in a moment or contact your administrator.',
+        reason: classifyDbError(e),
+      },
+      { status: 503 },
+    );
+  }
+
   // Anything left is a genuinely unexpected failure — never forward the raw
   // driver/runtime message (it can carry stack-adjacent implementation
   // detail), even when it isn't one of the known infra patterns above. It's
   // already been logged + captured for the admin monitor above.
-  const userMsg = isInfraError(raw)
-    ? 'The service is temporarily unavailable. Please try again in a moment or contact your administrator.'
-    : 'Something went wrong. Please try again or contact your administrator.';
-
-  return NextResponse.json({ error: userMsg }, { status: 500 });
+  return NextResponse.json(
+    { error: 'Something went wrong. Please try again or contact your administrator.' },
+    { status: 500 },
+  );
 }
