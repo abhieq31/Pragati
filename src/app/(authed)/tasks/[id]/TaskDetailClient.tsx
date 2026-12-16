@@ -610,7 +610,7 @@ export default function TaskDetailClient(props: TaskDetailClientProps) {
                   <button
                     type="button"
                     onClick={() => deleteSub(s)}
-                    className="opacity-0 group-hover:opacity-100 p-1 rounded text-slate-300 hover:text-red-500 hover:bg-red-50 transition-all shrink-0"
+                    className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 p-1 rounded text-slate-300 hover:text-red-500 hover:bg-red-50 transition-all shrink-0"
                     title="Delete subtask"
                     aria-label={`Delete subtask ${s.title}`}
                   >
@@ -657,21 +657,23 @@ export default function TaskDetailClient(props: TaskDetailClientProps) {
                       {edited && <span className="text-slate-400 italic">(edited)</span>}
                       {/* Author-only edit / delete — revealed on row hover */}
                       {isAuthor && !isEditing && (
-                        <span className="ml-auto flex items-center gap-1 opacity-0 group-hover/comment:opacity-100 transition-opacity">
+                        <span className="ml-auto flex items-center gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover/comment:opacity-100 sm:group-focus-within/comment:opacity-100">
                           <button
+                            type="button"
                             onClick={() => {
                               setEditingCommentId(c.id);
                               setEditingCommentBody(c.body);
                             }}
                             className="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-slate-100 transition-colors"
-                            title="Edit comment"
+                            aria-label="Edit comment"
                           >
                             <Pencil size={12} />
                           </button>
                           <button
+                            type="button"
                             onClick={() => deleteComment(c.id)}
                             className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-                            title="Delete comment"
+                            aria-label="Delete comment"
                           >
                             <Trash2 size={12} />
                           </button>
@@ -1210,8 +1212,8 @@ function CompleteStampModal({
           <p className="text-xs text-slate-500 dark:text-white/45 mt-1 leading-relaxed">
             <span className="font-semibold text-slate-700 dark:text-white/70">{title}</span>
             <br />
-            Completes at <span className="font-semibold tabular-nums">{stampLabel}</span> — the
-            exact time you confirm, not the due date.
+            Completes at <span className="font-semibold tabular-nums">{stampLabel}</span> — the exact time you
+            confirm, not the due date.
           </p>
           <label className="block mt-4 text-[11px] font-bold uppercase tracking-wide text-slate-400">
             Minutes spent (optional)
@@ -1233,7 +1235,9 @@ function CompleteStampModal({
                 inputMode={hasPin ? 'numeric' : 'text'}
                 maxLength={hasPin ? 4 : undefined}
                 value={secret}
-                onChange={(e) => onSecret(hasPin ? e.target.value.replace(/\D/g, '').slice(0, 4) : e.target.value)}
+                onChange={(e) =>
+                  onSecret(hasPin ? e.target.value.replace(/\D/g, '').slice(0, 4) : e.target.value)
+                }
                 className="mt-1 w-full input text-sm"
                 placeholder={hasPin ? '••••' : 'Your password'}
                 autoComplete="off"

@@ -65,7 +65,11 @@ const LIFECYCLE_GROUPS = [
     options: [
       { value: 'generic', label: 'Custom / Blank', hint: 'Start from scratch' },
       { value: 'change_control', label: 'Change Control', hint: 'Planned change to a system' },
-      { value: 'software_change', label: 'Software Change', hint: 'Code/configuration release with a review gate' },
+      {
+        value: 'software_change',
+        label: 'Software Change',
+        hint: 'Code/configuration release with a review gate',
+      },
       { value: 'deviation', label: 'Deviation', hint: 'Unplanned event needing investigation' },
       { value: 'capa', label: 'CAPA', hint: 'Corrective + preventive action' },
       { value: 'deviation_capa', label: 'Deviation + CAPA', hint: 'Combined deviation→CAPA flow' },
@@ -114,7 +118,6 @@ const LIFECYCLE_GROUPS = [
     options: [
       { value: 'personal_goal', label: 'Personal Goal', hint: 'Define → plan → do → reflect' },
       { value: 'personal_career', label: 'Career Growth', hint: 'Grow in your role, step up' },
-      { value: 'personal_job_search', label: 'Job Search', hint: 'Target → apply → interview → offer' },
       { value: 'personal_study', label: 'Study Plan', hint: 'Course / certification roadmap' },
       { value: 'personal_reading', label: 'Reading Challenge', hint: 'Curate → read → reflect' },
       { value: 'personal_habit', label: 'Habit Tracker', hint: '30-day habit build' },
@@ -152,9 +155,7 @@ function phasesFromCustomTemplate(template: CustomTemplate): Phase[] {
 // clean instance of the same process. The source detail is the GET /projects/:id
 // payload (phases: [{id,name,position}], tasks: [{phaseId,title,position}]).
 function phasesFromProjectDetail(detail: any): Phase[] {
-  const phases: any[] = [...(detail?.phases || [])].sort(
-    (a, b) => (a.position ?? 0) - (b.position ?? 0),
-  );
+  const phases: any[] = [...(detail?.phases || [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
   const tasks: any[] = [...(detail?.tasks || [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
   const byPhase = new Map<string, any[]>();
   const orphans: any[] = [];
@@ -322,9 +323,7 @@ function TaskRow({
           className="flex-1 text-sm text-slate-600 bg-transparent outline-none border-b border-transparent focus:border-blue-300 transition-colors"
         />
         {canSchedule && !open && summaryBits.length > 0 && (
-          <span className="text-[10px] text-slate-400 truncate max-w-[180px]">
-            {summaryBits.join(' · ')}
-          </span>
+          <span className="text-[10px] text-slate-400 truncate max-w-[180px]">{summaryBits.join(' · ')}</span>
         )}
         {canSchedule && (
           <button
@@ -369,9 +368,7 @@ function TaskRow({
             )}
           </div>
           <div>
-            <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Start
-            </label>
+            <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Start</label>
             <DatePicker
               block
               placeholder="Start date"
@@ -380,9 +377,7 @@ function TaskRow({
             />
           </div>
           <div>
-            <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Due
-            </label>
+            <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Due</label>
             <DatePicker
               block
               placeholder="Due date"
@@ -489,9 +484,7 @@ function PhaseRow({
               task={task}
               members={members}
               canSchedule={canSchedule}
-              onChange={(t) =>
-                onChange({ ...phase, tasks: phase.tasks.map((x, i) => (i === ti ? t : x)) })
-              }
+              onChange={(t) => onChange({ ...phase, tasks: phase.tasks.map((x, i) => (i === ti ? t : x)) })}
               onRemove={() => onChange({ ...phase, tasks: phase.tasks.filter((_, i) => i !== ti) })}
             />
           ))}
@@ -515,7 +508,10 @@ function PhaseRow({
               className="flex-1 text-xs text-slate-600 bg-transparent outline-none border-b border-transparent focus:border-blue-300 transition-colors placeholder:text-slate-300"
             />
             {newTask.trim() && (
-              <button onClick={() => addTask(true)} className="text-xs text-blue-600 font-semibold hover:underline">
+              <button
+                onClick={() => addTask(true)}
+                className="text-xs text-blue-600 font-semibold hover:underline"
+              >
                 Add
               </button>
             )}
@@ -840,9 +836,7 @@ export default function NewProjectPage() {
                   // Only attach an assignee that's actually on the chosen team,
                   // so a stale pick from a previously-selected team is dropped.
                   assigneeId:
-                    t.assigneeId && members.some((m) => m.id === t.assigneeId)
-                      ? t.assigneeId
-                      : undefined,
+                    t.assigneeId && members.some((m) => m.id === t.assigneeId) ? t.assigneeId : undefined,
                   startDate: t.startDate || undefined,
                   dueDate: t.dueDate || undefined,
                 }))
@@ -883,8 +877,7 @@ export default function NewProjectPage() {
           <div className="min-w-0 flex-1">
             <div className="text-sm font-semibold text-slate-800">You have an unsaved project draft</div>
             <div className="text-xs text-slate-500 truncate">
-              {restorable.form?.name?.trim() || 'Untitled'} ·{' '}
-              {(restorable.phases || []).length} stage
+              {restorable.form?.name?.trim() || 'Untitled'} · {(restorable.phases || []).length} stage
               {(restorable.phases || []).length === 1 ? '' : 's'}
             </div>
           </div>
@@ -1333,9 +1326,7 @@ export default function NewProjectPage() {
                       })),
                     ]}
                   />
-                  {importing && (
-                    <div className="mt-1.5 text-[11px] text-slate-400">Loading workflow…</div>
-                  )}
+                  {importing && <div className="mt-1.5 text-[11px] text-slate-400">Loading workflow…</div>}
                 </div>
               )}
             </div>

@@ -4,14 +4,8 @@ import { ModalPortal } from '@/components/ModalPortal';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLiveRefresh } from '@/lib/client/useLiveRefresh';
-import {
-  formatDate,
-  daysUntil,
-  isOverdue,
-  ProgressBar,
-  LIFECYCLE_LABELS,
-  STATUS_COLORS,
-} from '@/components/ui';
+import { formatDate, daysUntil, isOverdue, ProgressBar, STATUS_COLORS } from '@/components/ui';
+import { lifecycleDisplayLabel } from '@/lib/lifecycleDisplay';
 import { DatePicker } from '@/components/DatePicker';
 import { UserAvatar } from '@/components/AvatarRegistry';
 import { useIsLead } from '@/components/CurrentUserContext';
@@ -301,8 +295,7 @@ export default function DashboardClient({ initialData }: { initialData: DashResp
   const openTasks = useMemo(() => visibleTasks.filter((t) => t.status !== 'done'), [visibleTasks]);
 
   const overdueTasks = useMemo(
-    () =>
-      openTasks.filter((t) => isOverdue(t.ccTcd || t.dueDate, t.status)),
+    () => openTasks.filter((t) => isOverdue(t.ccTcd || t.dueDate, t.status)),
     [openTasks],
   );
 
@@ -517,8 +510,9 @@ function FullScreenOverlay({
             {icon}
             <h3 className="text-sm font-bold text-slate-800 dark:text-white/85">{title}</h3>
             <button
+              type="button"
               onClick={onClose}
-              title="Close"
+              aria-label="Close"
               className="ml-auto p-1.5 rounded-lg text-slate-400 dark:text-white/35 hover:text-slate-700 dark:hover:text-white/70 hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors"
             >
               <X size={16} />
@@ -798,8 +792,8 @@ function ContributorWelcome({ name }: { name: string }) {
         <h2 className="text-sm font-bold text-slate-800 dark:text-white/80">Welcome, {first} 👋</h2>
       </div>
       <p className="text-xs text-slate-500 dark:text-white/40 leading-relaxed mb-3.5">
-        Nothing’s assigned yet. Ask your lead to add you to a team — then work shows up here. Until then
-        you can plan your own day.
+        Nothing’s assigned yet. Ask your lead to add you to a team — then work shows up here. Until then you
+        can plan your own day.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <Link
@@ -1259,10 +1253,7 @@ function ProjectRow({
   const done = project.tasksDone ?? 0;
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
   const dueIn = daysUntil(project.dueDate);
-  const cat =
-    project.lifecycle && project.lifecycle !== 'generic'
-      ? LIFECYCLE_LABELS[project.lifecycle] || project.lifecycle
-      : null;
+  const cat = lifecycleDisplayLabel(project.lifecycle);
 
   // Human-readable due summary. Renders as one short phrase that conveys
   // "when is this expected to land" without a verbose "Due Jul 3 · 30d left"
@@ -1394,12 +1385,7 @@ function ProjectRow({
               </Link>
             </div>
           ) : (
-            <DashboardTaskFlow
-              tasks={tasks}
-              projectId={project.id}
-              myId={myId}
-              onCompleted={onCompleted}
-            />
+            <DashboardTaskFlow tasks={tasks} projectId={project.id} myId={myId} onCompleted={onCompleted} />
           )}
         </div>
       )}

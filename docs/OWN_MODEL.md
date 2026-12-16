@@ -8,7 +8,7 @@ A **custom model** is worth it only when:
 2. The output **closes an exception faster** (assign, unblock, write the next task).
 3. A giant API LLM is **the wrong tool** — too slow, too expensive, or it cannot see *your* distribution.
 
-If it needs world knowledge or reading a sketch, call an API (SpaceXAI / `XAI_API_KEY`). Do not pretend you will train GPT-from-scratch on 40 users.
+If it needs world knowledge or reading a sketch, call an API (SpaceXAI / `XAI_API_KEY`). Do not pretend you will train a foundation model on one team's task history.
 
 ---
 

@@ -23,7 +23,6 @@ export type LifecycleKey =
   | 'personal_side_project'
   | 'personal_event'
   | 'personal_career'
-  | 'personal_job_search'
   | 'personal_fitness'
   | 'personal_finance'
   | 'personal_reading'
@@ -919,48 +918,6 @@ export const LIFECYCLES: Record<LifecycleKey, LifecycleTemplate> = {
           { title: 'Update CV / profile with wins', type: 'task' },
           { title: 'Have the growth conversation', type: 'approval' },
           { title: 'Set the next goal', type: 'review' },
-        ],
-      },
-    ],
-  },
-
-  personal_job_search: {
-    label: 'Job Search',
-    description: 'Run your job hunt like a pipeline — from target list to signed offer.',
-    regulatoryRefs: '',
-    group: 'Personal',
-    phases: [
-      {
-        name: 'Prepare',
-        tasks: [
-          { title: 'Clarify what I want (role, comp, location)', type: 'task' },
-          { title: 'Refresh CV & cover letter', type: 'task' },
-          { title: 'Update LinkedIn / portfolio', type: 'task' },
-          { title: 'Build a target company list', type: 'task' },
-        ],
-      },
-      {
-        name: 'Apply',
-        tasks: [
-          { title: 'Tailor & send applications', type: 'task' },
-          { title: 'Reach out to referrals', type: 'task' },
-          { title: 'Track every application', type: 'task' },
-        ],
-      },
-      {
-        name: 'Interview',
-        tasks: [
-          { title: 'Prep common questions & stories', type: 'task' },
-          { title: 'Practice mock interviews', type: 'review' },
-          { title: 'Research each company before calls', type: 'task' },
-        ],
-      },
-      {
-        name: 'Decide',
-        tasks: [
-          { title: 'Compare offers', type: 'review' },
-          { title: 'Negotiate', type: 'task' },
-          { title: 'Accept & resign gracefully', type: 'approval' },
         ],
       },
     ],
