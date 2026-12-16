@@ -24,7 +24,10 @@ export function BlockedCauseModal({
 
   return (
     <ModalPortal>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 overlay-in" onClick={onCancel}>
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 overlay-in"
+        onClick={onCancel}
+      >
         <form
           className="bg-white dark:bg-[#262624] rounded-2xl shadow-2xl border border-slate-100 dark:border-white/10 p-5 w-full max-w-modal-sm modal-in"
           onClick={(e) => e.stopPropagation()}
@@ -41,11 +44,20 @@ export function BlockedCauseModal({
                 <div className="text-xs text-slate-400 dark:text-white/40 mt-0.5 truncate">{taskTitle}</div>
               )}
             </div>
-            <button type="button" onClick={onCancel} className="text-slate-300 hover:text-slate-500" aria-label="Cancel">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="text-slate-300 hover:text-slate-500"
+              aria-label="Cancel"
+            >
               <X size={16} />
             </button>
           </div>
+          <label htmlFor="blocked-cause" className="sr-only">
+            What is blocking this task
+          </label>
           <input
+            id="blocked-cause"
             className="input text-sm"
             autoFocus
             maxLength={120}

@@ -2,7 +2,7 @@
   "name": "pragati",
   "version": "1.0.0",
   "private": true,
-  "description": "Quality Informatics project & task management with pharma lifecycles and AI assistance.",
+  "description": "Shared project and task board with lifecycle templates and an append-only audit log.",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",

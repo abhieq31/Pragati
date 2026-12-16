@@ -22,14 +22,14 @@ describe('AccessRequestCreateSchema', () => {
   it('accepts a full request and lowercases the email', () => {
     const parsed = AccessRequestCreateSchema.parse({
       name: '  Priya Sharma  ',
-      email: 'Priya@Alembic.co.in',
-      organisation: 'Alembic',
+      email: 'Priya@northwind.example',
+      organisation: 'Northwind',
       title: 'Team lead',
       note: 'We want the board for CSV.',
     });
     assert.equal(parsed.name, 'Priya Sharma');
-    assert.equal(parsed.email, 'priya@alembic.co.in');
-    assert.equal(parsed.organisation, 'Alembic');
+    assert.equal(parsed.email, 'priya@northwind.example');
+    assert.equal(parsed.organisation, 'Northwind');
   });
 
   it('fills optional fields with empty strings', () => {
@@ -86,7 +86,7 @@ describe('serializeAccessRequest', () => {
       _id: 'abc',
       name: 'Priya',
       email: 'priya@co.com',
-      organisation: 'Alembic',
+      organisation: 'Northwind',
       title: 'Lead',
       note: 'Need the board',
       status: 'pending',
@@ -118,7 +118,7 @@ describe('serializeAccessRequest', () => {
 
 describe('suggestedUsername', () => {
   it('takes the local part of a work email', () => {
-    assert.equal(suggestedUsername('Priya.Sharma@Alembic.co.in'), 'priya.sharma');
+    assert.equal(suggestedUsername('Priya.Sharma@northwind.example'), 'priya.sharma');
     assert.equal(suggestedUsername('sam@co.com'), 'sam');
   });
 
@@ -168,10 +168,10 @@ describe('AccessRequestReviewSchema', () => {
 
 describe('adminNotifyCopy', () => {
   it('names the person and their org when present', () => {
-    const withOrg = adminNotifyCopy({ name: 'Priya', email: 'p@co.com', organisation: 'Alembic' });
+    const withOrg = adminNotifyCopy({ name: 'Priya', email: 'p@co.com', organisation: 'Northwind' });
     assert.equal(withOrg.title, 'Access request');
     assert.match(withOrg.body, /Priya/);
-    assert.match(withOrg.body, /Alembic/);
+    assert.match(withOrg.body, /Northwind/);
     const bare = adminNotifyCopy({ name: 'Sam', email: 's@co.com' });
     assert.match(bare.body, /s@co.com/);
     assert.doesNotMatch(bare.body, / at /);

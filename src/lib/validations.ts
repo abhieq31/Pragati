@@ -40,7 +40,6 @@ export const ProjectLifecycleEnum = z.enum([
   'personal_side_project',
   'personal_event',
   'personal_career',
-  'personal_job_search',
   'personal_fitness',
   'personal_finance',
   'personal_reading',
@@ -272,7 +271,10 @@ export type RecurringActivityCreateInput = z.infer<typeof RecurringActivityCreat
 export const RecurringActivityUpdateSchema = z.object({
   title: z.string().min(1).max(300).optional(),
   description: z.string().max(5000).optional(),
-  checklist: z.array(z.object({ title: z.string().min(1).max(300) })).max(50).optional(),
+  checklist: z
+    .array(z.object({ title: z.string().min(1).max(300) }))
+    .max(50)
+    .optional(),
   assigneeId: nullableObjectId,
   priority: PriorityEnum.optional(),
   intervalUnit: RecurrenceUnitEnum.optional(),
@@ -352,7 +354,12 @@ export const TaskUpdateSchema = z.object({
     .regex(/^\d{4}$/)
     .optional(),
   password: z.string().min(1).optional(),
-  completeMinutes: z.number().int().min(1).max(24 * 60 * 30).optional(),
+  completeMinutes: z
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 60 * 30)
+    .optional(),
 });
 export type TaskUpdateInput = z.infer<typeof TaskUpdateSchema>;
 
@@ -457,5 +464,3 @@ export const TicketUpdateSchema = z.object({
 
 export type TicketCreateInput = z.infer<typeof TicketCreateSchema>;
 export type TicketUpdateInput = z.infer<typeof TicketUpdateSchema>;
-
-

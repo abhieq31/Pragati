@@ -49,6 +49,7 @@ import { ProjectClearSurprise } from '@/components/ProjectClearSurprise';
 import { TaskCompletePop } from '@/components/TaskCompletePop';
 import { BlockedCauseModal } from '@/components/BlockedCauseModal';
 import { blockedNeedsCause } from '@/lib/blockedCause';
+import { canChangeTaskStatus } from '@/lib/taskMove';
 import { useCurrentUser } from '@/components/CurrentUserContext';
 import { ExportMenu } from '@/components/ExportMenu';
 import { printProjectReport, downloadProjectReport, downloadProjectCsv } from './report';
@@ -141,6 +142,78 @@ function ProjectStatusHover({
   );
 }
 
+/* ── Move a card without dragging (touch, and keyboard on desktop) ──────── */
+function MoveStatusSheet({
+  title,
+  current,
+  onPick,
+  onClose,
+}: {
+  title: string;
+  current: string;
+  onPick: (status: string) => void;
+  onClose: () => void;
+}) {
+  return (
+    <ModalPortal>
+      <div
+        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 sm:p-4"
+        onClick={onClose}
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="move-status-title"
+          className="w-full max-w-md bg-white dark:bg-[#262624] rounded-t-2xl sm:rounded-2xl p-4 pb-6 modal-in"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div
+            className="w-10 h-1 rounded-full bg-slate-200 dark:bg-white/15 mx-auto mb-3 sm:hidden"
+            aria-hidden="true"
+          />
+          <div
+            id="move-status-title"
+            className="text-sm font-bold text-slate-800 dark:text-white/90 mb-1 truncate"
+          >
+            Move “{title}”
+          </div>
+          <p className="text-xs text-slate-400 mb-3">Choose a new status</p>
+          <div className="space-y-1.5">
+            {STATUSES.filter((s) => s !== current).map((s) => {
+              const meta = STATUS_META[s];
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => onPick(s)}
+                  className="w-full flex items-center gap-2.5 px-3 py-3 rounded-xl border text-left hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
+                  style={{ borderColor: meta.border }}
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full"
+                    style={{ background: meta.color }}
+                    aria-hidden="true"
+                  />
+                  <span className="text-sm font-semibold" style={{ color: meta.color }}>
+                    {meta.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full mt-3 py-2.5 rounded-xl text-sm font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </ModalPortal>
+  );
+}
+
 /* ── Kanban board ─────────────────────────────────────────────────────────── */
 const COLUMN_WIDTH = 230;
 const COLUMN_GAP = 12;
@@ -164,6 +237,7 @@ function KanbanBoard({
   const soundEnabled = currentUser?.soundDropEnabled !== false;
   const [localTasks, setLocalTasks] = useState<any[]>(tasks);
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [moving, setMoving] = useState<any | null>(null);
   // Where the dragged card would land: a column + the insertion index within it.
   const [dragOver, setDragOver] = useState<{ col: string; index: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -204,7 +278,20 @@ function KanbanBoard({
     el.scrollBy({ left: dir * (COLUMN_WIDTH + COLUMN_GAP) * 2, behavior: 'smooth' });
   }
 
+  function canDragTask(task: { assigneeId?: string | null }) {
+    return canChangeTaskStatus({
+      isManager: isLead,
+      assigneeId: task.assigneeId,
+      userId: currentUser?.id,
+    });
+  }
+
   function handleDragStart(e: React.DragEvent, taskId: string) {
+    const task = localTasks.find((t) => t.id === taskId);
+    if (!task || !canDragTask(task)) {
+      e.preventDefault();
+      return;
+    }
     setDraggingId(taskId);
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', taskId);
@@ -270,6 +357,23 @@ function KanbanBoard({
     // changed something (the no-op guard above already returned).
     playDropTick(soundEnabled);
     onDropReorder(taskId, col, orderedIds);
+  }
+
+  // Keyboard / “Change status” — append to the destination column. The
+  // parent asks for a blocked cause when the card doesn't already have one.
+  function moveTo(task: any, toStatus: string) {
+    const list = colSorted(toStatus).filter((t) => t.id !== task.id);
+    list.push(task);
+    const orderedIds = list.map((t) => t.id);
+    setLocalTasks((prev) =>
+      prev.map((t) => {
+        if (t.id === task.id) return { ...t, status: toStatus, position: orderedIds.indexOf(t.id) };
+        const i = orderedIds.indexOf(t.id);
+        return i >= 0 ? { ...t, position: i } : t;
+      }),
+    );
+    setMoving(null);
+    onDropReorder(task.id, toStatus, orderedIds);
   }
 
   // ── Top scrollbar — mirrors the bottom one so a Kanban with many
@@ -386,17 +490,20 @@ function KanbanBoard({
                   const isDraggingThis = draggingId === t.id;
                   const showLineBefore =
                     isDragging && !isDraggingThis && dragOver?.col === col && dragOver.index === index;
+                  const canDrag = canDragTask(t);
                   return (
                     <div key={t.id}>
                       {showLineBefore && (
                         <div className="h-0.5 rounded-full mb-2" style={{ background: meta.color }} />
                       )}
                       <div
-                        draggable
+                        draggable={canDrag}
                         onDragStart={(e) => handleDragStart(e, t.id)}
                         onDragEnd={handleDragEnd}
                         onDragOver={(e) => handleCardDragOver(e, col, index)}
-                        className="group relative rounded-lg border transition-all duration-150 cursor-grab active:cursor-grabbing"
+                        className={`group relative rounded-lg border transition-all duration-150 ${
+                          canDrag ? 'cursor-grab active:cursor-grabbing' : ''
+                        }`}
                         style={{
                           background: dark ? '#1e293b' : '#ffffff',
                           borderColor: isDraggingThis
@@ -411,14 +518,33 @@ function KanbanBoard({
                           transform: isDraggingThis ? 'rotate(1.5deg) scale(1.02)' : undefined,
                         }}
                       >
-                        <div
-                          className="absolute left-1 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-40 transition-opacity"
-                          style={{ color: meta.color }}
-                        >
-                          <GripVertical size={12} />
-                        </div>
+                        {canDrag && (
+                          <div
+                            className="absolute left-1 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-40 transition-opacity"
+                            style={{ color: meta.color }}
+                            aria-hidden="true"
+                          >
+                            <GripVertical size={12} />
+                          </div>
+                        )}
+                        {canDrag && (
+                          <button
+                            type="button"
+                            draggable={false}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              e.preventDefault();
+                              setMoving(t);
+                            }}
+                            aria-label={`Change status of ${t.title}`}
+                            className="sr-only focus:not-sr-only focus:absolute focus:top-1 focus:right-8 focus:z-10 focus:rounded focus:bg-white focus:px-2 focus:py-1 focus:text-xs focus:font-semibold focus:text-blue-700 focus:shadow dark:focus:bg-slate-800"
+                          >
+                            Change status
+                          </button>
+                        )}
                         {canDelete && (
                           <button
+                            type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               e.preventDefault();
@@ -426,7 +552,7 @@ function KanbanBoard({
                             }}
                             draggable={false}
                             aria-label="Delete task"
-                            className="absolute top-1 right-1 z-10 sm:opacity-0 sm:group-hover:opacity-100 p-2 rounded text-slate-300 hover:text-red-500 hover:bg-red-50 transition-all"
+                            className="absolute top-1 right-1 z-10 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 p-2 rounded text-slate-300 hover:text-red-500 hover:bg-red-50 transition-all"
                           >
                             <Trash2 size={11} />
                           </button>
@@ -513,6 +639,14 @@ function KanbanBoard({
           );
         })}
       </div>
+      {moving && (
+        <MoveStatusSheet
+          title={moving.title}
+          current={moving.status}
+          onClose={() => setMoving(null)}
+          onPick={(status) => moveTo(moving, status)}
+        />
+      )}
     </div>
   );
 }
@@ -539,8 +673,17 @@ function KanbanBoardMobile({
   canDelete: boolean;
   onDelete: (taskId: string) => void;
 }) {
+  const currentUser = useCurrentUser();
   const [active, setActive] = useState<string>('todo');
   const [moving, setMoving] = useState<any | null>(null);
+
+  function canMoveTask(task: { assigneeId?: string | null }) {
+    return canChangeTaskStatus({
+      isManager: isLead,
+      assigneeId: task.assigneeId,
+      userId: currentUser?.id,
+    });
+  }
 
   const byStatus = (s: string) =>
     tasks
@@ -583,6 +726,8 @@ function KanbanBoardMobile({
           return (
             <button
               key={s}
+              type="button"
+              aria-pressed={on}
               onClick={() => setActive(s)}
               className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all"
               style={{
@@ -656,17 +801,24 @@ function KanbanBoardMobile({
                     </div>
                   )}
                 </Link>
-                {/* Card actions: Move (lead) + Delete (owner-only). Big tap targets. */}
-                {isLead && (
+                {/* Move: anyone who can change this card's status (a lead, or
+                    the assignee). Delete stays owner-only. Always visible —
+                    touch has no hover. */}
+                {(canMoveTask(t) || canDelete) && (
                   <div className="flex items-stretch border-t border-slate-100 dark:border-white/5">
-                    <button
-                      onClick={() => setMoving(t)}
-                      className="flex-1 py-2.5 text-xs font-semibold text-blue-600 hover:bg-blue-50 dark:hover:bg-white/5 transition-colors inline-flex items-center justify-center gap-1.5"
-                    >
-                      <ChevronRight size={13} /> Move
-                    </button>
+                    {canMoveTask(t) && (
+                      <button
+                        type="button"
+                        onClick={() => setMoving(t)}
+                        aria-label={`Move ${t.title}`}
+                        className="flex-1 py-2.5 text-xs font-semibold text-blue-600 hover:bg-blue-50 dark:hover:bg-white/5 transition-colors inline-flex items-center justify-center gap-1.5"
+                      >
+                        <ChevronRight size={13} /> Move
+                      </button>
+                    )}
                     {canDelete && (
                       <button
+                        type="button"
                         onClick={() => onDelete(t.id)}
                         className="w-12 py-2.5 text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-white/5 transition-colors inline-flex items-center justify-center border-l border-slate-100 dark:border-white/5"
                         aria-label="Delete task"
@@ -682,49 +834,13 @@ function KanbanBoardMobile({
         )}
       </div>
 
-      {/* Move-to bottom sheet */}
       {moving && (
-        <ModalPortal>
-          <div
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
-            onClick={() => setMoving(null)}
-          >
-            <div
-              className="w-full max-w-md bg-white dark:bg-[#262624] rounded-t-2xl p-4 pb-6 modal-in"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="w-10 h-1 rounded-full bg-slate-200 dark:bg-white/15 mx-auto mb-3" />
-              <div className="text-sm font-bold text-slate-800 dark:text-white/90 mb-1 truncate">
-                Move "{moving.title}"
-              </div>
-              <div className="text-xs text-slate-400 mb-3">Choose a new status</div>
-              <div className="space-y-1.5">
-                {STATUSES.filter((s) => s !== moving.status).map((s) => {
-                  const meta = STATUS_META[s];
-                  return (
-                    <button
-                      key={s}
-                      onClick={() => move(s)}
-                      className="w-full flex items-center gap-2.5 px-3 py-3 rounded-xl border text-left hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
-                      style={{ borderColor: meta.border }}
-                    >
-                      <span className="w-2.5 h-2.5 rounded-full" style={{ background: meta.color }} />
-                      <span className="text-sm font-semibold" style={{ color: meta.color }}>
-                        {meta.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <button
-                onClick={() => setMoving(null)}
-                className="w-full mt-3 py-2.5 rounded-xl text-sm font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </ModalPortal>
+        <MoveStatusSheet
+          title={moving.title}
+          current={moving.status}
+          onClose={() => setMoving(null)}
+          onPick={(status) => move(status)}
+        />
       )}
     </div>
   );
@@ -1950,7 +2066,6 @@ export default function ProjectDetailClient(props: ProjectDetailClientProps) {
             )}
             {!project.isPersonal && <LifecycleTag lifecycle={project.lifecycle} />}
             <PriorityTag priority={project.priority} />
-
           </div>
           {/* Description — owner can hover to reveal edit affordance, click to edit inline */}
           {editingDesc ? (
@@ -2339,7 +2454,7 @@ export default function ProjectDetailClient(props: ProjectDetailClientProps) {
                             <button
                               onClick={() => deleteTask(t.id)}
                               aria-label="Delete task"
-                              className="opacity-0 group-hover:opacity-100 p-1 text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded transition-all shrink-0"
+                              className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 p-1 text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded transition-all shrink-0"
                             >
                               <Trash2 size={13} />
                             </button>
@@ -2444,7 +2559,7 @@ export default function ProjectDetailClient(props: ProjectDetailClientProps) {
                           <button
                             onClick={() => deleteTask(t.id)}
                             aria-label="Delete task"
-                            className="opacity-0 group-hover:opacity-100 p-1 text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded transition-all shrink-0"
+                            className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 p-1 text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded transition-all shrink-0"
                           >
                             <Trash2 size={13} />
                           </button>

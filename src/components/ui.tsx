@@ -1,6 +1,9 @@
 'use client';
 import Link from 'next/link';
 import { ReactNode, useEffect, useRef, useState } from 'react';
+import { lifecycleDisplayLabel } from '@/lib/lifecycleDisplay';
+
+export { LIFECYCLE_LABELS } from '@/lib/lifecycleDisplay';
 
 // ── Status dots ───────────────────────────────────────────────────────────────
 const STATUS_DOT: Record<string, string> = {
@@ -51,27 +54,6 @@ const PRIORITY_DOT: Record<string, string> = {
   medium: '#0ea5e9',
   high: '#f97316',
   critical: '#ef4444',
-};
-
-export const LIFECYCLE_LABELS: Record<string, string> = {
-  // Generic templates
-  agile_sprint: 'Sprint',
-  software_release: 'Release',
-  product_launch: 'Launch',
-  research: 'Research',
-  // Life Sciences templates
-  csv: 'CSV',
-  sop: 'SOP',
-  deviation: 'Deviation',
-  capa: 'CAPA',
-  deviation_capa: 'Issue/CAPA',
-  change_control: 'Change Control',
-  software_change: 'SW Change',
-  audit: 'Audit',
-  validation: 'Validation',
-  data_integrity: 'Data Integrity',
-  pharmacovigilance: 'Safety Reporting',
-  generic: 'Generic',
 };
 
 export const LIFECYCLE_COLORS: Record<string, string> = {
@@ -160,12 +142,13 @@ export function PriorityTag({ priority }: { priority?: string | null }) {
 }
 
 export function LifecycleTag({ lifecycle }: { lifecycle?: string | null }) {
-  if (!lifecycle || lifecycle === 'generic') return null;
+  const label = lifecycleDisplayLabel(lifecycle);
+  if (!label) return null;
   return (
     <span
-      className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ${LIFECYCLE_COLORS[lifecycle] ?? 'bg-slate-100 text-slate-600'}`}
+      className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ${LIFECYCLE_COLORS[lifecycle!] ?? 'bg-slate-100 text-slate-600'}`}
     >
-      {LIFECYCLE_LABELS[lifecycle] ?? lifecycle}
+      {label}
     </span>
   );
 }
@@ -494,6 +477,9 @@ export function StatusSelect({
         type="button"
         onClick={() => !pending && setOpen((o) => !o)}
         disabled={pending}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`Status: ${label}`}
         className={`inline-flex items-center gap-1.5 rounded-lg border bg-white transition-all font-semibold text-slate-700 disabled:opacity-70 ${
           open
             ? 'border-blue-300 ring-2 ring-blue-100'
