@@ -11,6 +11,7 @@ import { Invite } from '@/models/Invite';
 import { AuditLog } from '@/models/AuditLog';
 import { AccessRequest } from '@/models/AccessRequest';
 import { AccessRequestsPanel } from './AccessRequestsPanel';
+import { MultiSiteTemplatesPanel } from './MultiSiteTemplatesPanel';
 import {
   UsersRound,
   Users,
@@ -269,6 +270,10 @@ export default async function AdminConsolePage() {
 
       <div id="access-requests">
         <AccessRequestsPanel />
+      </div>
+
+      <div id="multi-site-templates">
+        <MultiSiteTemplatesPanel />
       </div>
 
       <div className="card p-5">

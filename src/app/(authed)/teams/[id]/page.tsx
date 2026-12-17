@@ -43,6 +43,10 @@ const RecurringPanel = dynamic(() => import('./RecurringPanel').then((m) => m.Re
   ssr: false,
   loading: () => <div className="h-40 skeleton rounded-xl" />,
 });
+const MultiSitePanel = dynamic(() => import('./MultiSitePanel').then((m) => m.MultiSitePanel), {
+  ssr: false,
+  loading: () => <div className="h-64 skeleton rounded-2xl" />,
+});
 import {
   Card,
   ProgressBar,
@@ -174,13 +178,13 @@ export default function TeamDetailPage() {
   const [avatarUploading, setAvatarUploading] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const me = useCurrentUser();
-  const isLead = me?.role === 'lead' || me?.role === 'admin';
+  const isLead = me?.role === 'lead' || me?.role === 'admin' || me?.role === 'master_admin';
   // The old "Team progress" tab duplicated the "Projects" tab (same per-project
   // bars), so they're merged into one Projects overview (team-wide summary +
   // per-project rows). "Work" answers the lead's daily question — who is doing
   // what — by grouping tasks under each person; an IC sees only their own.
   // Everyone opens on Work.
-  const [view, setView] = useState<'work' | 'projects' | 'qms' | 'tickets' | 'recurring'>('work');
+  const [view, setView] = useState<'work' | 'projects' | 'multi_site' | 'qms' | 'tickets' | 'recurring'>('work');
 
   async function load() {
     setLoadError('');
@@ -318,7 +322,8 @@ export default function TeamDetailPage() {
 
   // Only the team's owner (its lead) or the workspace admin can edit the team
   // — add/remove members, etc. (mirrors the API guard).
-  const isOwnerOrAdmin = me?.role === 'admin' || (!!team.leadId && team.leadId === me?.id);
+  const isOwnerOrAdmin =
+    me?.role === 'admin' || me?.role === 'master_admin' || (!!team.leadId && team.leadId === me?.id);
 
   // ICs only ever see their own micro-tasks; leads see the whole board.
   const visibleBoard = isLead ? board : board.filter((t: any) => t.assigneeId === me?.id);
@@ -647,11 +652,12 @@ export default function TeamDetailPage() {
         </div>
 
         <div className="lg:col-span-3 space-y-4">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {(
               [
                 ['work', isLead ? 'Work' : 'My tasks'],
                 ['projects', 'Projects'],
+                ...(team.modules?.multiSite?.enabled ? [['multi_site', 'Multi-Site']] : []),
                 ...(WORKBENCH_MODULES_ENABLED && team.modules?.qms?.enabled
                   ? [['qms', 'QMS']]
                   : []),
@@ -667,7 +673,7 @@ export default function TeamDetailPage() {
                 key={k}
                 onClick={() => setView(k as any)}
                 className={`px-3 py-1.5 rounded text-sm ${
-                  view === k ? 'bg-brand-600 text-white' : 'bg-white border border-slate-200'
+                  view === k ? 'bg-brand-600 text-white' : 'bg-white dark:bg-[#262624] border border-slate-200 dark:border-white/10'
                 }`}
               >
                 {l}
@@ -746,6 +752,21 @@ export default function TeamDetailPage() {
                 </div>
               </Card>
             ))}
+
+          {/* ── Multi-Site Governance — opt-in per team ───────────────────── */}
+          {view === 'multi_site' && team.modules?.multiSite?.enabled && (
+            <MultiSitePanel
+              teamId={id}
+              teamName={team.name}
+              canEditMasterData={isOwnerOrAdmin}
+              teamConfig={team.modules.multiSite}
+              onTeamConfigSaved={(next) =>
+                setTeam((prev: any) =>
+                  prev ? { ...prev, modules: { ...(prev.modules || {}), multiSite: next } } : prev,
+                )
+              }
+            />
+          )}
 
           {/* ── QMS — quality tracking (CSV Activity), opt-in per team ──────── */}
           {WORKBENCH_MODULES_ENABLED && view === 'qms' && team.modules?.qms?.enabled && (

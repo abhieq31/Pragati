@@ -1,4 +1,11 @@
 // helpers to turn Mongoose docs into plain JSON-safe shapes
+import {
+  normalizeEnabledDimensions,
+  normalizeMasterData,
+  normalizeMultiSiteConfig,
+  normalizeProjectMultiSite,
+  type MultiSiteTemplateDTO,
+} from '@/lib/multiSite';
 
 type Any = Record<string, any>;
 
@@ -87,6 +94,7 @@ export function u(user: any) {
 
 export function team(t: any, extras: Any = {}) {
   if (!t) return null;
+  const ms = t.modules?.multiSite;
   return {
     id: id(t._id),
     name: t.name,
@@ -98,6 +106,14 @@ export function team(t: any, extras: Any = {}) {
       qms: { enabled: !!t.modules?.qms?.enabled },
       tickets: { enabled: !!t.modules?.tickets?.enabled },
       recurring: { enabled: !!t.modules?.recurring?.enabled },
+      multiSite: normalizeMultiSiteConfig(
+        ms
+          ? {
+              ...ms,
+              templateId: id(ms.templateId) || null,
+            }
+          : null,
+      ),
     },
     ...extras,
   };
@@ -125,6 +141,12 @@ export function project(p: any, extras: Any = {}) {
       name: ph.name,
       position: ph.position,
     })),
+    multiSite: p.multiSite
+      ? normalizeProjectMultiSite({
+          ...p.multiSite,
+          projectManagerId: id(p.multiSite.projectManagerId) || null,
+        })
+      : null,
     archived: !!p.archived,
     archivedAt: date(p.archivedAt),
     archivedBy: id(p.archivedBy),
@@ -228,5 +250,20 @@ export function task(t: any, extras: Any = {}) {
     createdAt: date(t.createdAt),
     updatedAt: date(t.updatedAt),
     ...extras,
+  };
+}
+
+export function serializeMultiSiteTemplate(doc: any): MultiSiteTemplateDTO {
+  return {
+    id: String(doc._id),
+    name: doc.name,
+    description: doc.description || '',
+    enabledDimensions: normalizeEnabledDimensions(doc.enabledDimensions),
+    masterData: normalizeMasterData(doc.masterData),
+    createdBy: String(doc.createdBy),
+    createdByName: doc.createdByName || '',
+    updatedByName: doc.updatedByName || '',
+    createdAt: date(doc.createdAt),
+    updatedAt: date(doc.updatedAt),
   };
 }

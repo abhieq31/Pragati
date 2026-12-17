@@ -14,6 +14,23 @@ const PhaseSchema = new Schema(
   { _id: true },
 );
 
+// Multi-Site Governance attributes — only populated when the project belongs
+// to a team with `modules.multiSite.enabled`. Remains undefined on all other
+// projects so normal workflows stay clean.
+const ProjectMultiSiteSchema = new Schema(
+  {
+    sites: { type: [String], default: [] },
+    application: { type: String, default: '' },
+    department: { type: String, default: '' },
+    projectManagerId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    category: { type: String, default: '' },
+    classification: { type: String, default: '' },
+    projectSize: { type: String, default: '' },
+    strategyCategory: { type: String, default: '' },
+  },
+  { _id: false },
+);
+
 const ProjectSchema = new Schema(
   {
     code: { type: String, required: true, unique: true },
@@ -50,6 +67,7 @@ const ProjectSchema = new Schema(
     gxpImpact: { type: String, enum: ['none', 'low', 'medium', 'high'], default: 'none' },
     regulatoryRefs: { type: String, default: '' },
     phases: { type: [PhaseSchema], default: [] },
+    multiSite: { type: ProjectMultiSiteSchema, default: undefined },
 
     // ── Archive state ───────────────────────────────────────────────────
     // Archiving keeps the record (and its tasks) so historical reports
@@ -90,6 +108,7 @@ ProjectSchema.index({ archived: 1 });
 // archived state, status tabs, and newest-first ordering. These compound
 // indexes keep /projects and /projects/[id] off broad scans as workspaces grow.
 ProjectSchema.index({ teamId: 1, archived: 1, status: 1, createdAt: -1 });
+ProjectSchema.index({ teamId: 1, archived: 1, dueDate: 1 });
 ProjectSchema.index({ ownerId: 1, archived: 1, status: 1, createdAt: -1 });
 ProjectSchema.index({ lifecycle: 1, archived: 1 });
 

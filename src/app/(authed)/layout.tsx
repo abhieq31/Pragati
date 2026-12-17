@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 import { getCurrentUserFromCookie, isDeactivatedFromCookie, normalizeRole } from '@/lib/auth';
 import { connectDB } from '@/lib/db';
 import { User } from '@/models/User';
+import { Team } from '@/models/Team';
+import { can } from '@/lib/permissions';
 import AppShell from '@/components/AppShell';
 
 export default async function AuthedLayout({ children }: { children: React.ReactNode }) {
@@ -16,9 +18,16 @@ export default async function AuthedLayout({ children }: { children: React.React
   // registry and notification count are fetched client-side by their respective
   // components (AvatarRegistry, NotificationBell) and don't need to block SSR.
   await connectDB();
-  const dbUser = await User.findById(user.sub)
-    .select('avatarLetter avatarBg avatarFont avatarImage soundDropEnabled hasSeenTour username')
-    .lean();
+  const multiSiteFilter = can(user.role, 'workspace.view_all')
+    ? { 'modules.multiSite.enabled': true }
+    : { 'modules.multiSite.enabled': true, $or: [{ leadId: user.sub }, { memberIds: user.sub }] };
+
+  const [dbUser, multiSiteTeamExists] = await Promise.all([
+    User.findById(user.sub)
+      .select('avatarLetter avatarBg avatarFont avatarImage soundDropEnabled hasSeenTour username')
+      .lean(),
+    Team.exists(multiSiteFilter),
+  ]);
 
   // Seed only the current user's own avatar so the sidebar self-portrait is
   // correct on first paint. Other users' avatars stream in client-side.
@@ -63,6 +72,7 @@ export default async function AuthedLayout({ children }: { children: React.React
         avatarImage: (dbUser as any)?.avatarImage || '',
         soundDropEnabled: (dbUser as any)?.soundDropEnabled !== false,
         hasSeenTour: (dbUser as any)?.hasSeenTour !== false,
+        hasMultiSiteAccess: Boolean(multiSiteTeamExists),
       }}
       initialDark={initialDark}
       initialSidebarWidth={initialSidebarWidth}

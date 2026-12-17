@@ -99,6 +99,75 @@ const nullableObjectId = z
   .nullable()
   .optional();
 
+const emptyableObjectId = z
+  .union([z.string().regex(/^[a-f\d]{24}$/i, 'Invalid ObjectId'), z.literal('')])
+  .nullable()
+  .optional();
+
+/* ── Multi-Site Governance schemas ───────────────────────────────────────── */
+
+export const MasterDataItemSchema = z.object({
+  label: z.string().trim().min(1, 'Option label is required').max(120),
+  active: z.boolean().default(true),
+});
+
+export const MultiSiteEnabledDimensionsSchema = z
+  .object({
+    applications: z.boolean(),
+    departments: z.boolean(),
+    sites: z.boolean(),
+    categories: z.boolean(),
+    classifications: z.boolean(),
+    sizes: z.boolean(),
+    strategyCategories: z.boolean(),
+  })
+  .partial();
+
+export const MultiSiteMasterDataSchema = z
+  .object({
+    applications: z.array(MasterDataItemSchema).max(300),
+    departments: z.array(MasterDataItemSchema).max(300),
+    sites: z.array(MasterDataItemSchema).max(300),
+    categories: z.array(MasterDataItemSchema).max(300),
+    classifications: z.array(MasterDataItemSchema).max(300),
+    sizes: z.array(MasterDataItemSchema).max(300),
+    strategyCategories: z.array(MasterDataItemSchema).max(300),
+  })
+  .partial();
+
+export const TeamMultiSiteModuleSchema = z.object({
+  enabled: z.boolean().optional(),
+  templateId: emptyableObjectId,
+  templateName: z.string().max(120).optional(),
+  enabledDimensions: MultiSiteEnabledDimensionsSchema.optional(),
+  masterData: MultiSiteMasterDataSchema.optional(),
+});
+
+export const MultiSiteTemplateCreateSchema = z.object({
+  name: z.string().trim().min(1, 'Template name is required').max(120),
+  description: z.string().max(500).optional(),
+  enabledDimensions: MultiSiteEnabledDimensionsSchema.optional(),
+  masterData: MultiSiteMasterDataSchema.optional(),
+});
+
+export const MultiSiteTemplateUpdateSchema = z.object({
+  name: z.string().trim().min(1, 'Template name is required').max(120).optional(),
+  description: z.string().max(500).optional(),
+  enabledDimensions: MultiSiteEnabledDimensionsSchema.optional(),
+  masterData: MultiSiteMasterDataSchema.optional(),
+});
+
+export const ProjectMultiSiteSchema = z.object({
+  sites: z.array(z.string().trim().min(1).max(120)).max(50).optional(),
+  application: z.string().max(120).optional(),
+  department: z.string().max(120).optional(),
+  projectManagerId: emptyableObjectId,
+  category: z.string().max(120).optional(),
+  classification: z.string().max(120).optional(),
+  projectSize: z.string().max(120).optional(),
+  strategyCategory: z.string().max(120).optional(),
+});
+
 /* ── Username ──────────────────────────────────────────────────────────────
    Short Instagram-style handle. Lower-cased, 3-30 chars, ASCII letters /
    digits / underscore / dot. The `.` lets people use "first.last" but the
@@ -144,6 +213,7 @@ export const ProjectCreateSchema = z.object({
   // carries no compliance weight — explicitly flagged here, never inferred.
   isPersonal: z.boolean().optional(),
   useTemplate: z.boolean().default(true),
+  multiSite: ProjectMultiSiteSchema.optional(),
   customPhases: z
     .array(
       z.object({
@@ -178,6 +248,7 @@ export const ProjectUpdateSchema = z.object({
   startDate: dateString.nullable().optional(),
   dueDate: dateString.nullable().optional(),
   gxpImpact: GxpImpactEnum.optional(),
+  multiSite: ProjectMultiSiteSchema.nullable().optional(),
   // Project-level reference number — a GxP identifier whose every change
   // must be logged with a before/after record. `refLabel` is the
   // user-pickable name of the reference scheme ("CC#", "SOP#", "CAPA#", …).
@@ -223,6 +294,7 @@ export const TeamModulesSchema = z.object({
   qms: z.object({ enabled: z.boolean() }).partial().optional(),
   tickets: z.object({ enabled: z.boolean() }).partial().optional(),
   recurring: z.object({ enabled: z.boolean() }).partial().optional(),
+  multiSite: TeamMultiSiteModuleSchema.optional(),
 });
 
 // PM-only update. Each field independently optional so callers can patch

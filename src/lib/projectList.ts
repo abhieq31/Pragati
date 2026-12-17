@@ -13,6 +13,7 @@ import { project as projectS } from '@/lib/serialize';
 import { getLeadScope, projectsVisibleFilter } from '@/lib/leadScope';
 import { cached, cacheBust } from '@/lib/cache';
 import { normalizeRole } from '@/lib/auth';
+import type { ProjectMultiSiteData } from '@/lib/multiSite';
 
 export interface ProjectListItem {
   id: string;
@@ -26,6 +27,7 @@ export interface ProjectListItem {
   ownerId?: string;
   ownerName?: string | null;
   dueDate?: string | Date | null;
+  multiSite?: ProjectMultiSiteData | null;
   taskCount: number;
   tasksDone: number;
   tasksOverdue: number;
@@ -85,7 +87,7 @@ export async function listProjectsForUser(
 
   const projects = await Project.find(q)
     .select(
-      'code ccNo refLabel name description lifecycle status priority teamId ownerId startDate dueDate completedAt gxpImpact archived archivedAt archivedBy isPersonal personal createdAt',
+      'code ccNo refLabel name description lifecycle status priority teamId ownerId startDate dueDate completedAt gxpImpact multiSite archived archivedAt archivedBy isPersonal personal createdAt',
     )
     .sort({ createdAt: -1 })
     .limit(200)

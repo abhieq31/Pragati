@@ -41,6 +41,7 @@ import {
   Sparkles,
   ChevronDown,
   PenLine,
+  Building2,
 } from 'lucide-react';
 import { BirdEyeButton } from '@/components/BirdEyeButton';
 import { chimeIfEnabled, playDropTick } from '@/lib/sound';
@@ -52,6 +53,12 @@ import { blockedNeedsCause } from '@/lib/blockedCause';
 import { canChangeTaskStatus } from '@/lib/taskMove';
 import { useCurrentUser } from '@/components/CurrentUserContext';
 import { ExportMenu } from '@/components/ExportMenu';
+import { ProjectMultiSiteFields } from '@/components/ProjectMultiSiteFields';
+import {
+  emptyProjectMultiSite,
+  normalizeProjectMultiSite,
+  type ProjectMultiSiteData,
+} from '@/lib/multiSite';
 import { printProjectReport, downloadProjectReport, downloadProjectCsv } from './report';
 import dynamic from 'next/dynamic';
 // Heavy interactive SVG canvas — only load it when a viewer actually opens it.
@@ -1384,6 +1391,9 @@ export default function ProjectDetailClient(props: ProjectDetailClientProps) {
   const [editingDesc, setEditingDesc] = useState(false);
   const [descDraft, setDescDraft] = useState('');
   const [savingDesc, setSavingDesc] = useState(false);
+  const [editingMultiSite, setEditingMultiSite] = useState(false);
+  const [msDraft, setMsDraft] = useState<ProjectMultiSiteData>(emptyProjectMultiSite);
+  const [savingMultiSite, setSavingMultiSite] = useState(false);
   // Milestone celebration — set when finishing a task closes out its phase or
   // the whole project. The Celebration overlay fires a fanfare + confetti.
   const [celebration, setCelebration] = useState<{
@@ -1625,6 +1635,20 @@ export default function ProjectDetailClient(props: ProjectDetailClientProps) {
       load();
     } catch (e: any) {
       showToast(e.message || `Failed to update ${refName}`, 'err');
+    }
+  }
+
+  async function saveMultiSite() {
+    setSavingMultiSite(true);
+    try {
+      await api(`/projects/${id}`, { method: 'PATCH', body: { multiSite: msDraft } });
+      setEditingMultiSite(false);
+      showToast('Multi-Site details updated');
+      load();
+    } catch (e: any) {
+      showToast(e?.message || 'Failed to update Multi-Site details', 'err');
+    } finally {
+      setSavingMultiSite(false);
     }
   }
 
@@ -2270,6 +2294,155 @@ export default function ProjectDetailClient(props: ProjectDetailClientProps) {
           </div>
         </div>
       </div>
+
+      {/* Multi-Site Governance strip — visible ONLY for projects belonging to a Multi-Site team */}
+      {!project.isPersonal && project.teamMultiSite?.enabled && (() => {
+        const ms = normalizeProjectMultiSite(project.multiSite) || emptyProjectMultiSite();
+        const cfg = project.teamMultiSite;
+        const dims = cfg.enabledDimensions || {};
+        const items: Array<{ label: string; value: string }> = [];
+        if (project.projectManagerName) {
+          items.push({ label: 'Project Manager', value: project.projectManagerName });
+        }
+        if (dims.applications && ms.application) {
+          items.push({ label: 'Application', value: ms.application });
+        }
+        if (dims.departments && ms.department) {
+          items.push({ label: 'Department', value: ms.department });
+        }
+        if (dims.categories && ms.category) {
+          items.push({ label: 'Category', value: ms.category });
+        }
+        if (dims.classifications && ms.classification) {
+          items.push({ label: 'Classification', value: ms.classification });
+        }
+        if (dims.sizes && ms.projectSize) {
+          items.push({ label: 'Size', value: ms.projectSize });
+        }
+        if (dims.strategyCategories && ms.strategyCategory) {
+          items.push({ label: 'Strategy', value: ms.strategyCategory });
+        }
+        const hasSites = dims.sites && ms.sites.length > 0;
+        const hasAny = hasSites || items.length > 0;
+
+        return (
+          <div className="card p-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Building2 size={14} className="text-blue-600 dark:text-blue-400" />
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-white/70">
+                  Multi-Site Governance
+                </span>
+              </div>
+              {(canManage || isOwner) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMsDraft(normalizeProjectMultiSite(project.multiSite) || emptyProjectMultiSite());
+                    setEditingMultiSite(true);
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 px-2 py-1 rounded-md hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors"
+                >
+                  <Pencil size={12} /> {hasAny ? 'Edit' : 'Add details'}
+                </button>
+              )}
+            </div>
+
+            {hasAny ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {hasSites && (
+                  <div className="flex flex-wrap items-center gap-1.5 mr-2">
+                    <span className="text-[11px] font-semibold text-slate-400">Sites:</span>
+                    {ms.sites.map((s: string) => (
+                      <span
+                        key={s}
+                        className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30"
+                      >
+                        {s}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {items.map((it) => (
+                  <span
+                    key={it.label}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-slate-50 dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/10"
+                  >
+                    <span className="text-slate-400 dark:text-white/40">{it.label}:</span>
+                    <span className="font-semibold text-slate-700 dark:text-white/85">{it.value}</span>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <div className="text-xs text-slate-400 dark:text-white/40 italic">
+                No Multi-Site metadata set yet.
+              </div>
+            )}
+
+            {editingMultiSite && (
+              <ModalPortal>
+                <div
+                  className="fixed inset-0 z-50 overflow-y-auto bg-black/45 overlay-in"
+                  onClick={() => setEditingMultiSite(false)}
+                >
+                  <div className="flex min-h-full items-center justify-center p-4">
+                    <div
+                      className="bg-white dark:bg-[#262624] rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden modal-in border border-slate-200 dark:border-white/10"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="px-5 py-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between">
+                        <div>
+                          <h3 className="text-base font-black text-slate-900 dark:text-white">
+                            Edit Multi-Site Governance
+                          </h3>
+                          <p className="text-xs text-slate-400 dark:text-white/45 mt-0.5">
+                            Updates feed directly into your team&rsquo;s Multi-Site Operational Dashboard.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setEditingMultiSite(false)}
+                          className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white/70"
+                        >
+                          <X size={18} />
+                        </button>
+                      </div>
+
+                      <div className="p-5 max-h-[75vh] overflow-y-auto">
+                        <ProjectMultiSiteFields
+                          config={cfg}
+                          value={msDraft}
+                          onChange={setMsDraft}
+                          members={project.teamMembers || []}
+                        />
+                      </div>
+
+                      <div className="px-5 py-3 border-t border-slate-100 dark:border-white/10 flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingMultiSite(false)}
+                          className="btn-ghost"
+                          disabled={savingMultiSite}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={saveMultiSite}
+                          className="btn-primary"
+                          disabled={savingMultiSite}
+                        >
+                          {savingMultiSite ? 'Saving…' : 'Save changes'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </ModalPortal>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Stat cards — 2-up on mobile, 4-up on md+. The previous `md:grid-cols-5`
           left an awkward fifth column unused after the QA sign-off card was

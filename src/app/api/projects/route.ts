@@ -13,6 +13,7 @@ import { getLeadScope, projectsVisibleFilter } from '@/lib/leadScope';
 import { logOperation } from '@/lib/audit';
 import { bustDashboardCache } from '@/lib/leadDashboard';
 import { bustProjectsPageCache } from '@/lib/projectList';
+import { normalizeProjectMultiSite } from '@/lib/multiSite';
 import mongoose from 'mongoose';
 
 export const runtime = 'nodejs';
@@ -65,7 +66,7 @@ export async function GET(req: NextRequest) {
     }
     const projects = await Project.find(q)
       .select(
-        'code ccNo refLabel name description lifecycle status priority teamId ownerId startDate dueDate completedAt gxpImpact archived archivedAt archivedBy isPersonal personal createdAt',
+        'code ccNo refLabel name description lifecycle status priority teamId ownerId startDate dueDate completedAt gxpImpact multiSite archived archivedAt archivedBy isPersonal personal createdAt',
       )
       .sort({ createdAt: -1 })
       .limit(200)
@@ -236,6 +237,7 @@ export async function POST(req: NextRequest) {
       gxpImpact: isPersonal ? 'none' : body.gxpImpact || 'none',
       regulatoryRefs: isPersonal ? '' : lc.regulatoryRefs,
       phases: phaseDocs,
+      multiSite: !isPersonal && body.multiSite ? normalizeProjectMultiSite(body.multiSite) || undefined : undefined,
     });
 
     // Seed tasks from custom or template phases

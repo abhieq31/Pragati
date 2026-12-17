@@ -10,6 +10,13 @@ import { team as teamS } from '@/lib/serialize';
 import { User } from '@/models/User';
 import { TeamFunctionEnum, TeamModulesSchema } from '@/lib/validations';
 import { logOperation } from '@/lib/audit';
+import { MultiSiteTemplate } from '@/models/MultiSiteTemplate';
+import {
+  countMasterDataItems,
+  normalizeEnabledDimensions,
+  normalizeMasterData,
+  normalizeMultiSiteConfig,
+} from '@/lib/multiSite';
 
 export const runtime = 'nodejs';
 
@@ -73,13 +80,39 @@ export async function POST(req: NextRequest) {
     }
     await connectDB();
     const body = await readBody(req, Create);
+
+    let modulesPayload: any = undefined;
+    if (body.modules) {
+      const ms = normalizeMultiSiteConfig(body.modules.multiSite);
+      if (ms.enabled && ms.templateId) {
+        const tpl = await MultiSiteTemplate.findById(ms.templateId).lean();
+        if (tpl) {
+          if (!ms.templateName) ms.templateName = tpl.name;
+          if (countMasterDataItems(ms.masterData) === 0) {
+            ms.masterData = normalizeMasterData(tpl.masterData);
+            if (!body.modules.multiSite?.enabledDimensions) {
+              ms.enabledDimensions = normalizeEnabledDimensions(tpl.enabledDimensions);
+            }
+          }
+        } else {
+          ms.templateId = null;
+        }
+      }
+      modulesPayload = {
+        qms: { enabled: !!body.modules.qms?.enabled },
+        tickets: { enabled: !!body.modules.tickets?.enabled },
+        recurring: { enabled: !!body.modules.recurring?.enabled },
+        multiSite: ms,
+      };
+    }
+
     const team = await Team.create({
       name: body.name,
       description: body.description || '',
       leadId: body.leadId || undefined,
       memberIds: body.memberIds || (body.leadId ? [body.leadId] : []),
       function: body.function || 'general',
-      modules: body.modules || undefined,
+      modules: modulesPayload,
     });
     await logOperation({
       action: 'team.create',

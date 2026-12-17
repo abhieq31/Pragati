@@ -16,9 +16,16 @@ import {
   Lock,
   Pencil,
   CalendarClock,
+  Building2,
 } from 'lucide-react';
 import { DatePicker } from '@/components/DatePicker';
 import { Select } from '@/components/Select';
+import { ProjectMultiSiteFields } from '@/components/ProjectMultiSiteFields';
+import {
+  emptyProjectMultiSite,
+  normalizeMultiSiteConfig,
+  type ProjectMultiSiteData,
+} from '@/lib/multiSite';
 import { clearSidebarCalendarCache } from '@/components/SidebarCalendar';
 
 /* ── Types ────────────────────────────────────────────────────────────────── */
@@ -553,6 +560,7 @@ export default function NewProjectPage() {
     dueDate: '',
   });
   const [phases, setPhases] = useState<Phase[]>([]);
+  const [multiSite, setMultiSite] = useState<ProjectMultiSiteData>(emptyProjectMultiSite);
   const [teams, setTeams] = useState<any[]>([]);
   // Assignable members for the per-task assignee picker — populated from the
   // selected team. Personal projects have no team, so this stays empty and the
@@ -608,11 +616,14 @@ export default function NewProjectPage() {
   useEffect(() => {
     if (!dirty) return;
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ form, phases, personal, savedAt: Date.now() }));
+      localStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({ form, phases, personal, multiSite, savedAt: Date.now() }),
+      );
     } catch {
       /* storage full / disabled — best-effort */
     }
-  }, [form, phases, personal, dirty]);
+  }, [form, phases, personal, multiSite, dirty]);
 
   // Catch tab close / refresh / external nav while there's unsaved work.
   useEffect(() => {
@@ -632,6 +643,7 @@ export default function NewProjectPage() {
     if (restorable.form) setForm(restorable.form);
     if (Array.isArray(restorable.phases)) setPhases(restorable.phases);
     if (typeof restorable.personal === 'boolean') setPersonal(restorable.personal);
+    if (restorable.multiSite) setMultiSite(restorable.multiSite);
     setRestorable(null);
   }
   function discardDraft() {
@@ -687,6 +699,19 @@ export default function NewProjectPage() {
       })
       .catch(() => {});
   }, [form.lifecycle, customTemplateId, sourceProjectId]);
+
+  const selectedTeam = teams.find((t) => t.id === form.teamId) || null;
+  const selectedTeamMultiSite = selectedTeam?.modules?.multiSite?.enabled
+    ? normalizeMultiSiteConfig(selectedTeam.modules.multiSite)
+    : null;
+
+  // Reset Multi-Site metadata when switching to a non-Multi-Site team (once teams have loaded).
+  useEffect(() => {
+    if (teams.length === 0) return;
+    if (!form.teamId || (selectedTeam && !selectedTeam.modules?.multiSite?.enabled)) {
+      setMultiSite(emptyProjectMultiSite());
+    }
+  }, [form.teamId, teams.length, selectedTeam]);
 
   // Load the selected team's members so tasks can be assigned during creation.
   // Cleared whenever there's no team (personal projects or "— Unassigned —").
@@ -825,6 +850,7 @@ export default function NewProjectPage() {
           startDate: form.startDate || undefined,
           dueDate: form.dueDate || undefined,
           useTemplate: false,
+          ...(!finalPersonal && selectedTeamMultiSite ? { multiSite } : {}),
           // Drop blank phase names and empty task titles so an unfilled row
           // can't save a broken, nameless stage into the workflow.
           customPhases: phases
@@ -1066,6 +1092,33 @@ export default function NewProjectPage() {
                     { value: '', label: '— Unassigned —' },
                     ...teams.map((t) => ({ value: t.id, label: t.name })),
                   ]}
+                />
+              </div>
+            )}
+
+            {!personal && selectedTeamMultiSite && (
+              <div className="rounded-xl border border-blue-200 dark:border-blue-500/30 bg-blue-50/40 dark:bg-blue-500/10 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300 flex items-center gap-1.5">
+                      <Building2 size={13} /> Multi-Site Governance Details
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-white/45 mt-0.5">
+                      Operational metadata for {selectedTeam?.name}&rsquo;s Multi-Site Dashboard.
+                    </p>
+                  </div>
+                  {selectedTeamMultiSite.templateName && (
+                    <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-white dark:bg-[#262624] border border-blue-200 dark:border-blue-500/30 text-blue-700 dark:text-blue-300">
+                      {selectedTeamMultiSite.templateName}
+                    </span>
+                  )}
+                </div>
+                <ProjectMultiSiteFields
+                  config={selectedTeamMultiSite}
+                  value={multiSite}
+                  onChange={setMultiSite}
+                  members={members}
+                  compact
                 />
               </div>
             )}

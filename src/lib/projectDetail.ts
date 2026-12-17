@@ -6,6 +6,7 @@ import { User } from '@/models/User';
 import { project as projectS, date as toIso } from '@/lib/serialize';
 import { LIFECYCLES } from '@/lib/lifecycles';
 import { getLeadScope, projectsVisibleFilter } from '@/lib/leadScope';
+import { normalizeMultiSiteConfig } from '@/lib/multiSite';
 
 function taskForProjectBoard(t: any, extras: any = {}) {
   const subtasks = (t.subtasks || []) as any[];
@@ -76,19 +77,69 @@ export async function getProjectDetail(id: string, userId: string, role?: string
         .sort({ position: 1, createdAt: 1 })
         .lean(),
     ]);
-    const assignees = await User.find({
-      _id: { $in: tasks.map((t) => t.assigneeId).filter(Boolean) },
-    })
-      .select('_id name')
-      .lean();
+
+    const teamMs = (team as any)?.modules?.multiSite;
+    const isMultiSiteTeam = !!teamMs?.enabled;
+    const pmId = (p as any).multiSite?.projectManagerId ? String((p as any).multiSite.projectManagerId) : null;
+    const teamMemberUserIds = isMultiSiteTeam
+      ? Array.from(
+          new Set(
+            [(team as any).leadId, ...((team as any).memberIds || []), pmId]
+              .filter(Boolean)
+              .map(String),
+          ),
+        )
+      : pmId
+        ? [pmId]
+        : [];
+
+    const [assignees, msUsers] = await Promise.all([
+      User.find({
+        _id: { $in: tasks.map((t) => t.assigneeId).filter(Boolean) },
+      })
+        .select('_id name')
+        .lean(),
+      teamMemberUserIds.length
+        ? User.find({ _id: { $in: teamMemberUserIds }, active: { $ne: false } })
+            .select('_id name role title')
+            .sort({ name: 1 })
+            .lean()
+        : Promise.resolve([]),
+    ]);
+
     const uMap = new Map(assignees.map((u) => [String(u._id), u.name]));
+    const msUserMap = new Map(msUsers.map((u: any) => [String(u._id), u]));
     const lc = LIFECYCLES[(p.lifecycle || 'generic') as keyof typeof LIFECYCLES];
+
+    const teamMultiSite = isMultiSiteTeam
+      ? normalizeMultiSiteConfig({
+          ...teamMs,
+          templateId: teamMs.templateId ? String(teamMs.templateId) : null,
+        })
+      : null;
+    const teamRosterIds = new Set(
+      [(team as any)?.leadId, ...((team as any)?.memberIds || [])].filter(Boolean).map(String),
+    );
+    const teamMembers = isMultiSiteTeam
+      ? msUsers
+          .filter((m: any) => teamRosterIds.has(String(m._id)) && m.role !== 'admin')
+          .map((m: any) => ({
+            id: String(m._id),
+            name: m.name,
+            role: m.role === 'pm' ? 'lead' : m.role === 'employee' ? 'contributor' : m.role,
+            title: m.title || '',
+          }))
+      : [];
+    const projectManagerName = pmId ? (msUserMap.get(pmId) as any)?.name || null : null;
 
     return {
       ...projectS(p, {
         teamName: (team as any)?.name || null,
         ownerName: (owner as any)?.name || null,
+        projectManagerName,
       }),
+      teamMultiSite,
+      teamMembers,
       lifecycleMeta: lc
         ? { label: lc.label, description: lc.description, regulatoryRefs: lc.regulatoryRefs }
         : null,

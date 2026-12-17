@@ -16,6 +16,7 @@ import { getProjectDetail } from '@/lib/projectDetail';
 import { logOperation } from '@/lib/audit';
 import { bustDashboardCache } from '@/lib/leadDashboard';
 import { bustProjectsPageCache } from '@/lib/projectList';
+import { normalizeProjectMultiSite } from '@/lib/multiSite';
 import bcrypt from 'bcryptjs';
 
 export const runtime = 'nodejs';
@@ -45,7 +46,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     const body = await readBody(req, ProjectUpdateSchema);
     const { password, remarks, ...updates } = body;
     const current = await Project.findOne({ _id: params.id, ...projectsVisibleFilter(scope) })
-      .select('status isPersonal code ccNo refLabel')
+      .select('status isPersonal code ccNo refLabel multiSite')
       .lean();
     if (!current) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
@@ -92,6 +93,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       if (v === undefined) continue;
       if (['startDate', 'dueDate'].includes(k)) {
         patch[k] = v ? new Date(v as string) : null;
+      } else if (k === 'multiSite') {
+        patch.multiSite = v === null ? null : normalizeProjectMultiSite(v);
       } else {
         patch[k] = v;
       }
@@ -105,6 +108,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     const fresh = await Project.findById(params.id).lean();
 
     const ccNoChanging = updates.ccNo !== undefined && updates.ccNo !== ((current as any).ccNo || '');
+    const multiSiteUpdating = updates.multiSite !== undefined;
     if (isShared) {
       // The reference label is per-project ("CC#", "SOP#", …) so the audit
       // entry names the scheme the team actually uses.
@@ -126,7 +130,9 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
           ? `Project ${refLabel} changed: "${(current as any).ccNo || '—'}" → "${updates.ccNo}"`
           : statusChanging
             ? `Project status → ${updates.status}${remarks ? ` — ${remarks.trim()}` : ''}`
-            : 'Updated project details',
+            : multiSiteUpdating
+              ? 'Updated Multi-Site governance details'
+              : 'Updated project details',
         meta,
       });
     }

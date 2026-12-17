@@ -1,4 +1,19 @@
 import mongoose, { Schema, Model, InferSchemaType } from 'mongoose';
+import {
+  MultiSiteEnabledDimensionsSchema,
+  MultiSiteMasterDataSchema,
+} from './MultiSiteTemplate';
+
+const TeamMultiSiteModuleSchema = new Schema(
+  {
+    enabled: { type: Boolean, default: false },
+    templateId: { type: Schema.Types.ObjectId, ref: 'MultiSiteTemplate', default: null },
+    templateName: { type: String, default: '' },
+    enabledDimensions: { type: MultiSiteEnabledDimensionsSchema, default: () => ({}) },
+    masterData: { type: MultiSiteMasterDataSchema, default: () => ({}) },
+  },
+  { _id: false },
+);
 
 // Opt-in team capabilities. Every module defaults OFF, so an existing team is
 // unchanged until its owner switches one on from the team form. New quality
@@ -14,6 +29,10 @@ const ModulesSchema = new Schema(
     },
     recurring: {
       enabled: { type: Boolean, default: false }, // Recurring/scheduled team activities
+    },
+    multiSite: {
+      type: TeamMultiSiteModuleSchema,
+      default: () => ({}),
     },
   },
   { _id: false },
@@ -54,6 +73,7 @@ const TeamSchema = new Schema(
 
 TeamSchema.index({ leadId: 1 });
 TeamSchema.index({ memberIds: 1 });
+TeamSchema.index({ 'modules.multiSite.enabled': 1 });
 
 export type TeamDoc = InferSchemaType<typeof TeamSchema> & { _id: mongoose.Types.ObjectId };
 

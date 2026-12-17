@@ -10,6 +10,12 @@ import { logOperation } from '@/lib/audit';
 import { handleError, readBody } from '@/lib/http';
 import { team as teamS, u, project as projectS } from '@/lib/serialize';
 import { TeamUpdateSchema, DeleteTeamSchema } from '@/lib/validations';
+import { MultiSiteTemplate } from '@/models/MultiSiteTemplate';
+import {
+  normalizeEnabledDimensions,
+  normalizeMasterData,
+  normalizeMultiSiteConfig,
+} from '@/lib/multiSite';
 import bcrypt from 'bcryptjs';
 
 export const runtime = 'nodejs';
@@ -95,10 +101,57 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     if (body.modules !== undefined) {
       // Merge so flipping one module never clears the other.
       const cur = (current as any).modules || {};
+      const curMs = normalizeMultiSiteConfig(
+        cur.multiSite
+          ? {
+              ...cur.multiSite,
+              templateId: cur.multiSite.templateId ? String(cur.multiSite.templateId) : null,
+            }
+          : null,
+      );
+      let nextMs = curMs;
+      if (body.modules.multiSite !== undefined) {
+        const incoming = body.modules.multiSite;
+        const nextTemplateId =
+          incoming.templateId === undefined ? curMs.templateId : incoming.templateId || null;
+        const templateChanged = nextTemplateId !== curMs.templateId;
+        nextMs = {
+          enabled: incoming.enabled ?? curMs.enabled,
+          templateId: nextTemplateId,
+          templateName:
+            incoming.templateName !== undefined
+              ? incoming.templateName.trim()
+              : templateChanged
+                ? ''
+                : curMs.templateName,
+          enabledDimensions: incoming.enabledDimensions
+            ? normalizeEnabledDimensions({ ...curMs.enabledDimensions, ...incoming.enabledDimensions })
+            : curMs.enabledDimensions,
+          masterData:
+            incoming.masterData !== undefined
+              ? normalizeMasterData(incoming.masterData)
+              : curMs.masterData,
+        };
+        if (nextMs.templateId && (incoming.masterData === undefined || !nextMs.templateName)) {
+          const tpl = await MultiSiteTemplate.findById(nextMs.templateId).lean();
+          if (tpl) {
+            if (!nextMs.templateName) nextMs.templateName = tpl.name;
+            if (templateChanged && incoming.masterData === undefined) {
+              nextMs.masterData = normalizeMasterData(tpl.masterData);
+              if (!incoming.enabledDimensions) {
+                nextMs.enabledDimensions = normalizeEnabledDimensions(tpl.enabledDimensions);
+              }
+            }
+          } else {
+            nextMs.templateId = null;
+          }
+        }
+      }
       patch.modules = {
         qms: { enabled: body.modules.qms?.enabled ?? cur.qms?.enabled ?? false },
         tickets: { enabled: body.modules.tickets?.enabled ?? cur.tickets?.enabled ?? false },
         recurring: { enabled: body.modules.recurring?.enabled ?? cur.recurring?.enabled ?? false },
+        multiSite: nextMs,
       };
     }
 
@@ -111,7 +164,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       targetType: 'team',
       targetId: params.id,
       targetLabel: (fresh as any)?.name || '',
-      summary: 'Updated team',
+      summary: body.modules?.multiSite !== undefined ? 'Updated team & Multi-Site settings' : 'Updated team',
     });
     return NextResponse.json(teamS(fresh));
   } catch (e) {

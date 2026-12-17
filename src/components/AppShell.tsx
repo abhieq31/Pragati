@@ -73,6 +73,8 @@ import {
   Globe,
   ExternalLink,
   Search,
+  Building2,
+  ChevronDown,
 } from 'lucide-react';
 
 export interface CurrentUser {
@@ -100,6 +102,8 @@ export interface CurrentUser {
   avatarImage?: string;
   /** Drop-sound preference for kanban / dashboard reorders. */
   soundDropEnabled?: boolean;
+  /** True when the user leads/belongs to at least one Multi-Site enabled team (or admin when any team uses it). */
+  hasMultiSiteAccess?: boolean;
 }
 
 /* ── Dark-mode hook ─────────────────────────────────────────────────
@@ -208,6 +212,8 @@ export default function AppShell({
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   // Cmd/Ctrl+K command palette state
   const [paletteOpen, setPaletteOpen] = useState(false);
+  // Dashboard sub-nav toggle (only used when user.hasMultiSiteAccess is true)
+  const [dashSubOpen, setDashSubOpen] = useState(true);
   // "G then X" two-key navigation buffer
   const gPressedRef = useRef(false);
   const gTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -216,6 +222,7 @@ export default function AppShell({
     setOpen(false);
     setAccountMenuOpen(false);
     setMobileMenuOpen(false);
+    if (pathname?.startsWith('/multi-site')) setDashSubOpen(true);
   }, [pathname]);
   useEffect(() => {
     document.body.style.overflow = open ? 'hidden' : '';
@@ -306,7 +313,9 @@ export default function AppShell({
   // Warm the primary routes while the shell is idle so the next hop is instant.
   useEffect(() => {
     const warm = () => {
-      for (const href of ['/', '/projects', '/teams', '/my-day', '/settings', '/whiteboard']) {
+      const hrefs = ['/', '/projects', '/teams', '/my-day', '/settings', '/whiteboard'];
+      if (user.hasMultiSiteAccess) hrefs.push('/multi-site');
+      for (const href of hrefs) {
         try {
           router.prefetch(href);
         } catch {
@@ -320,7 +329,7 @@ export default function AppShell({
       if (ric && (window as any).cancelIdleCallback) (window as any).cancelIdleCallback(id);
       else clearTimeout(id);
     };
-  }, [router]);
+  }, [router, user.hasMultiSiteAccess]);
 
   // ── Global keyboard shortcuts ───────────────────────────────────────────────
   // G→D: Dashboard, G→P: Projects, G→T: Teams, G→M: My Day, G→W: Whiteboard,
@@ -681,49 +690,130 @@ export default function AppShell({
                     style={{ borderColor: dark ? 'rgba(255,255,255,0.08)' : '#e8edf4' }}
                   />
                 )}
-                <Link
-                  href={n.href}
-                  prefetch
-                  title={showCollapsed ? n.label : undefined}
-                  data-tour={`nav-${n.label.toLowerCase().replace(/\s+/g, '-')}`}
-                  className={`group flex items-center gap-2.5 ${showCollapsed ? 'justify-center px-0' : 'px-2.5'} py-2 rounded-xl text-[13px] font-medium transition-all duration-200 ${
-                    active
-                      ? 'text-brand-700 dark:text-[#faf9f5]'
-                      : 'text-slate-600 dark:text-white/55 hover:text-slate-900 dark:hover:text-white/90 hover:bg-slate-50 dark:hover:bg-white/5 hover:translate-x-[1px]'
-                  }`}
-                  style={
-                    active
-                      ? showCollapsed
-                        ? {
-                            background: dark ? 'rgba(255,255,255,0.08)' : '#EEF4FD',
-                          }
-                        : {
-                            background: dark ? 'rgba(255,255,255,0.08)' : '#EEF4FD',
-                            borderLeft: `3px solid ${n.iconColor}`,
-                            paddingLeft: '9px',
-                          }
-                      : {}
-                  }
-                >
-                  <div
-                    className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105"
-                    style={{
-                      background: active
-                        ? dark
-                          ? `${n.iconColor}30`
-                          : n.iconBg
-                        : dark
-                          ? `${n.iconColor}18`
-                          : `${n.iconColor}14`,
-                    }}
+                <div className="relative">
+                  <Link
+                    href={n.href}
+                    prefetch
+                    title={showCollapsed ? n.label : undefined}
+                    data-tour={`nav-${n.label.toLowerCase().replace(/\s+/g, '-')}`}
+                    className={`group flex items-center gap-2.5 ${showCollapsed ? 'justify-center px-0' : n.href === '/' && user.hasMultiSiteAccess ? 'pl-2.5 pr-8' : 'px-2.5'} py-2 rounded-xl text-[13px] font-medium transition-all duration-200 ${
+                      active
+                        ? 'text-brand-700 dark:text-[#faf9f5]'
+                        : 'text-slate-600 dark:text-white/55 hover:text-slate-900 dark:hover:text-white/90 hover:bg-slate-50 dark:hover:bg-white/5 hover:translate-x-[1px]'
+                    }`}
+                    style={
+                      active
+                        ? showCollapsed
+                          ? {
+                              background: dark ? 'rgba(255,255,255,0.08)' : '#EEF4FD',
+                            }
+                          : {
+                              background: dark ? 'rgba(255,255,255,0.08)' : '#EEF4FD',
+                              borderLeft: `3px solid ${n.iconColor}`,
+                              paddingLeft: '9px',
+                            }
+                        : {}
+                    }
                   >
-                    <Icon
-                      size={14}
-                      style={{ color: active ? n.iconColor : dark ? n.iconColor + 'bb' : n.iconColor + '99' }}
-                    />
+                    <div
+                      className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105"
+                      style={{
+                        background: active
+                          ? dark
+                            ? `${n.iconColor}30`
+                            : n.iconBg
+                          : dark
+                            ? `${n.iconColor}18`
+                            : `${n.iconColor}14`,
+                      }}
+                    >
+                      <Icon
+                        size={14}
+                        style={{ color: active ? n.iconColor : dark ? n.iconColor + 'bb' : n.iconColor + '99' }}
+                      />
+                    </div>
+                    {!showCollapsed && <span className="flex-1 truncate">{n.label}</span>}
+                  </Link>
+                  {n.href === '/' && user.hasMultiSiteAccess && !showCollapsed && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDashSubOpen((v) => !v);
+                      }}
+                      aria-label={dashSubOpen ? 'Collapse Dashboard submenu' : 'Expand Dashboard submenu'}
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 dark:text-white/40 dark:hover:text-white/80 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+                    >
+                      {dashSubOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                    </button>
+                  )}
+                </div>
+                {n.href === '/' && user.hasMultiSiteAccess && !showCollapsed && dashSubOpen && (
+                  <div
+                    className="ml-4 pl-2.5 border-l space-y-0.5 mt-0.5"
+                    style={{ borderColor: dark ? 'rgba(255,255,255,0.10)' : '#e2e8f0' }}
+                  >
+                    <Link
+                      href="/multi-site"
+                      prefetch
+                      className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[12.5px] font-medium transition-colors ${
+                        isActive('/multi-site')
+                          ? 'text-brand-700 dark:text-[#faf9f5] font-semibold'
+                          : 'text-slate-600 dark:text-white/55 hover:text-slate-900 dark:hover:text-white/90 hover:bg-slate-50 dark:hover:bg-white/5'
+                      }`}
+                      style={
+                        isActive('/multi-site')
+                          ? { background: dark ? 'rgba(255,255,255,0.08)' : '#EEF4FD' }
+                          : {}
+                      }
+                    >
+                      <Building2
+                        size={13}
+                        style={{
+                          color: isActive('/multi-site') ? '#1565C0' : dark ? '#60a5fabb' : '#64748b',
+                        }}
+                      />
+                      <span className="truncate">Multi-Site Dashboard</span>
+                    </Link>
                   </div>
-                  {!showCollapsed && <span className="flex-1 truncate">{n.label}</span>}
-                </Link>
+                )}
+                {n.href === '/' && user.hasMultiSiteAccess && showCollapsed && (
+                  <Link
+                    href="/multi-site"
+                    prefetch
+                    title="Multi-Site Dashboard"
+                    className={`group flex items-center justify-center px-0 py-1.5 rounded-xl transition-all duration-200 ${
+                      isActive('/multi-site')
+                        ? 'text-brand-700 dark:text-[#faf9f5]'
+                        : 'text-slate-600 dark:text-white/55 hover:bg-slate-50 dark:hover:bg-white/5'
+                    }`}
+                    style={
+                      isActive('/multi-site')
+                        ? { background: dark ? 'rgba(255,255,255,0.08)' : '#EEF4FD' }
+                        : {}
+                    }
+                  >
+                    <div
+                      className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                      style={{
+                        background: isActive('/multi-site')
+                          ? dark
+                            ? '#1565C030'
+                            : '#E3F2FD'
+                          : dark
+                            ? '#1565C018'
+                            : '#1565C014',
+                      }}
+                    >
+                      <Building2
+                        size={14}
+                        style={{
+                          color: isActive('/multi-site') ? '#1565C0' : dark ? '#1565C0bb' : '#1565C099',
+                        }}
+                      />
+                    </div>
+                  </Link>
+                )}
               </Fragment>
             );
           })}
@@ -1221,6 +1311,16 @@ export default function AppShell({
                 >
                   <UserCircle size={18} className="text-slate-400" /> Profile &amp; settings
                 </Link>
+                {/* Multi-Site Dashboard — shown on mobile only for Multi-Site team users */}
+                {user.hasMultiSiteAccess && (
+                  <Link
+                    href="/multi-site"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold transition-colors ${dark ? 'text-white/70 hover:bg-white/5' : 'text-slate-600 hover:bg-slate-100'}`}
+                  >
+                    <Building2 size={18} style={{ color: '#1565C0' }} /> Multi-Site Dashboard
+                  </Link>
+                )}
                 {/* Whiteboard doesn't fit the 5-tab bottom bar, so the sheet is
                 its mobile entry point — the canvas itself is touch-native. */}
                 {WHITEBOARD_ENABLED && (

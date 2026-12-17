@@ -8,7 +8,7 @@ import { formatDate, daysUntil, isOverdue, ProgressBar, STATUS_COLORS } from '@/
 import { lifecycleDisplayLabel } from '@/lib/lifecycleDisplay';
 import { DatePicker } from '@/components/DatePicker';
 import { UserAvatar } from '@/components/AvatarRegistry';
-import { useIsLead } from '@/components/CurrentUserContext';
+import { useCurrentUser, useIsLead } from '@/components/CurrentUserContext';
 import { api } from '@/lib/client/api';
 import { notifyCalendarChange } from '@/components/SidebarCalendar';
 import { chimeIfEnabled } from '@/lib/sound';
@@ -36,6 +36,7 @@ import {
   Maximize2,
   X,
   BarChart3,
+  Building2,
 } from 'lucide-react';
 // Lazy — the bird's-eye view is a heavy SVG layout component and most
 // visits won't open it. Keep it out of the dashboard's first paint.
@@ -252,6 +253,7 @@ export default function DashboardClient({ initialData }: { initialData: DashResp
   const dash = initialData;
   const router = useRouter();
   const isLead = useIsLead();
+  const currentUser = useCurrentUser();
   // Realtime: the dashboard is server-rendered, so re-running the server
   // component (router.refresh) is the cheapest way to pull fresh rollups when
   // the tab regains focus, on a gentle interval, and on app-wide change events.
@@ -336,8 +338,18 @@ export default function DashboardClient({ initialData }: { initialData: DashResp
             </span>
           </h1>
         </div>
-        {/* Bird's-eye view trigger — quiet, on the row the user sees every day. */}
+        {/* Multi-Site quick switch (only for Multi-Site team users) + Bird's-eye view trigger. */}
         <div className="flex items-center gap-2 shrink-0">
+          {currentUser?.hasMultiSiteAccess && (
+            <Link
+              href="/multi-site"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-blue-200 dark:border-blue-500/30 bg-blue-50/80 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-500/25 transition-colors"
+            >
+              <Building2 size={13} />
+              <span className="hidden sm:inline">Multi-Site Dashboard</span>
+              <span className="sm:hidden">Multi-Site</span>
+            </Link>
+          )}
           {!isFirstRun && <BirdEyeButton scopeKey="dashboard" onClick={() => setBirdsEyeOpen(true)} />}
         </div>
       </div>

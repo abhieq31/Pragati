@@ -2,11 +2,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ModalPortal } from '@/components/ModalPortal';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { api } from '@/lib/client/api';
 import { useLiveRefresh } from '@/lib/client/useLiveRefresh';
 import { Avatar } from '@/components/ui';
 import { Select } from '@/components/Select';
 import { UserAvatar } from '@/components/AvatarRegistry';
+import { MultiSiteConfigEditor } from '@/components/MultiSiteConfigEditor';
+import {
+  normalizeMultiSiteConfig,
+  type MultiSiteConfig,
+  type MultiSiteTemplateDTO,
+} from '@/lib/multiSite';
 import {
   Pencil,
   Plus,
@@ -19,12 +26,14 @@ import {
   ChevronDown,
   ChevronRight,
   Search,
+  Building2,
 } from 'lucide-react';
 
 interface TeamModules {
   qms: { enabled: boolean };
   tickets: { enabled: boolean };
   recurring: { enabled: boolean };
+  multiSite?: MultiSiteConfig;
 }
 
 interface TeamItem {
@@ -84,8 +93,10 @@ export default function TeamsClient({
   initialUsers: UserItem[];
   me: { id: string; name: string; role: string } | null;
 }) {
+  const router = useRouter();
   const [teams, setTeams] = useState<TeamItem[]>(initialTeams);
   const [users] = useState<UserItem[]>(initialUsers);
+  const [templates, setTemplates] = useState<MultiSiteTemplateDTO[]>([]);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<TeamItem | null>(null);
   const [deleting, setDeleting] = useState<TeamItem | null>(null);
@@ -96,10 +107,18 @@ export default function TeamsClient({
       .catch(() => {});
   }
 
+  const canManage = me?.role === 'lead' || me?.role === 'admin' || me?.role === 'master_admin';
+
+  useEffect(() => {
+    if (!canManage) return;
+    api<MultiSiteTemplateDTO[]>('/multi-site-templates')
+      .then(setTemplates)
+      .catch(() => {});
+  }, [canManage]);
+
   // Realtime: refresh team rollups on focus / interval / app-wide changes.
   useLiveRefresh(load); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const canManage = me?.role === 'lead' || me?.role === 'admin';
   const uMap = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
   const filtered = teams;
 
@@ -147,7 +166,11 @@ export default function TeamsClient({
               team={t}
               lead={t.leadId ? uMap.get(t.leadId) : undefined}
               members={(t.memberIds || []).map((id) => uMap.get(id)).filter(Boolean) as UserItem[]}
-              canManage={me?.role === 'admin' || (!!t.leadId && t.leadId === me?.id)}
+              canManage={
+                me?.role === 'admin' ||
+                me?.role === 'master_admin' ||
+                (!!t.leadId && t.leadId === me?.id)
+              }
               onEdit={() => setEditing(t)}
               onDelete={() => setDeleting(t)}
             />
@@ -159,10 +182,13 @@ export default function TeamsClient({
         <TeamFormModal
           mode="create"
           users={users}
+          templates={templates}
+          onTemplateSaved={(tpl) => setTemplates((prev) => [tpl, ...prev])}
           onClose={() => setCreating(false)}
           onSaved={() => {
             setCreating(false);
             load();
+            router.refresh();
           }}
         />
       )}
@@ -171,10 +197,13 @@ export default function TeamsClient({
           mode="edit"
           team={editing}
           users={users}
+          templates={templates}
+          onTemplateSaved={(tpl) => setTemplates((prev) => [tpl, ...prev])}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
             load();
+            router.refresh();
           }}
         />
       )}
@@ -185,6 +214,7 @@ export default function TeamsClient({
           onDeleted={() => {
             setDeleting(null);
             load();
+            router.refresh();
           }}
         />
       )}
@@ -231,11 +261,18 @@ function TeamCard({
           >
             {team.name}
           </Link>
-          <span
-            className={`inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${tone.bg} ${tone.text} ${tone.border}`}
-          >
-            {FUNCTION_LABEL[team.function] || team.function}
-          </span>
+          <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${tone.bg} ${tone.text} ${tone.border}`}
+            >
+              {FUNCTION_LABEL[team.function] || team.function}
+            </span>
+            {team.modules?.multiSite?.enabled && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30">
+                <Building2 size={10} /> Multi-Site
+              </span>
+            )}
+          </div>
         </div>
         {canManage && (
           <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
@@ -335,13 +372,15 @@ function ModuleToggle({
       type="button"
       onClick={() => onChange(!checked)}
       className={`w-full flex items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${
-        checked ? 'border-brand-300 bg-blue-50/50' : 'border-slate-200 hover:bg-slate-50'
+        checked
+          ? 'border-brand-300 bg-blue-50/50 dark:border-blue-500/40 dark:bg-blue-500/10'
+          : 'border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/[0.03]'
       }`}
     >
       <span
         aria-hidden
         className={`mt-0.5 relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
-          checked ? 'bg-brand-600' : 'bg-slate-300'
+          checked ? 'bg-brand-600' : 'bg-slate-300 dark:bg-white/20'
         }`}
       >
         <span
@@ -351,8 +390,8 @@ function ModuleToggle({
         />
       </span>
       <span className="min-w-0">
-        <span className="block text-sm font-semibold text-slate-800">{label}</span>
-        <span className="block text-[11px] text-slate-500 leading-snug">{hint}</span>
+        <span className="block text-sm font-semibold text-slate-800 dark:text-white/90">{label}</span>
+        <span className="block text-[11px] text-slate-500 dark:text-white/45 leading-snug">{hint}</span>
       </span>
     </button>
   );
@@ -362,12 +401,16 @@ function TeamFormModal({
   mode,
   team,
   users,
+  templates,
+  onTemplateSaved,
   onClose,
   onSaved,
 }: {
   mode: 'create' | 'edit';
   team?: TeamItem;
   users: UserItem[];
+  templates: MultiSiteTemplateDTO[];
+  onTemplateSaved: (t: MultiSiteTemplateDTO) => void;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -379,10 +422,18 @@ function TeamFormModal({
   const [recurringEnabled, setRecurringEnabled] = useState<boolean>(
     !!team?.modules?.recurring?.enabled,
   );
+  const [multiSiteConfig, setMultiSiteConfig] = useState<MultiSiteConfig>(() =>
+    normalizeMultiSiteConfig(team?.modules?.multiSite),
+  );
   // Modules are an advanced, opt-in section — collapsed by default so the team
   // form stays focused. Auto-expanded when the team already has one enabled.
   const [modulesOpen, setModulesOpen] = useState<boolean>(
-    !!(team?.modules?.qms?.enabled || team?.modules?.tickets?.enabled || team?.modules?.recurring?.enabled),
+    !!(
+      team?.modules?.qms?.enabled ||
+      team?.modules?.tickets?.enabled ||
+      team?.modules?.recurring?.enabled ||
+      team?.modules?.multiSite?.enabled
+    ),
   );
   const [leadId, setLeadId] = useState(team?.leadId || '');
   const [memberIds, setMemberIds] = useState<string[]>(team?.memberIds || []);
@@ -453,6 +504,12 @@ function TeamFormModal({
     setSaving(true);
     setError('');
     try {
+      const modulesPayload = {
+        qms: { enabled: qmsEnabled },
+        tickets: { enabled: ticketsEnabled },
+        recurring: { enabled: recurringEnabled },
+        multiSite: multiSiteConfig,
+      };
       if (mode === 'create') {
         await api('/teams', {
           method: 'POST',
@@ -462,11 +519,7 @@ function TeamFormModal({
             leadId: leadId || undefined,
             memberIds: memberIds.length ? memberIds : undefined,
             function: func,
-            modules: {
-              qms: { enabled: qmsEnabled },
-              tickets: { enabled: ticketsEnabled },
-              recurring: { enabled: recurringEnabled },
-            },
+            modules: modulesPayload,
           },
         });
       } else if (team) {
@@ -478,11 +531,7 @@ function TeamFormModal({
             leadId: leadId || null,
             memberIds,
             function: func,
-            modules: {
-              qms: { enabled: qmsEnabled },
-              tickets: { enabled: ticketsEnabled },
-              recurring: { enabled: recurringEnabled },
-            },
+            modules: modulesPayload,
           },
         });
       }
@@ -499,7 +548,9 @@ function TeamFormModal({
       <div className="fixed inset-0 z-50 overflow-y-auto bg-black/45 overlay-in" onClick={onClose}>
         <div className="flex min-h-full items-center justify-center p-4">
           <div
-            className="rounded-2xl shadow-2xl w-full max-w-xl modal-in overflow-hidden"
+            className={`rounded-2xl shadow-2xl w-full modal-in overflow-hidden transition-all ${
+              multiSiteConfig.enabled ? 'max-w-2xl' : 'max-w-xl'
+            }`}
             onClick={(e) => e.stopPropagation()}
           >
             <div
@@ -540,7 +591,7 @@ function TeamFormModal({
               </div>
             </div>
 
-            <div className="bg-white p-5 space-y-4">
+            <div className="bg-white dark:bg-[#262624] p-5 space-y-4">
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
                   Team name <span className="text-red-500">*</span>
@@ -608,15 +659,20 @@ function TeamFormModal({
                 <button
                   type="button"
                   onClick={() => setModulesOpen((o) => !o)}
-                  className="w-full flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-600 mb-1.5"
+                  className="w-full flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-600 dark:hover:text-white/70 mb-1.5"
                 >
                   {modulesOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                   Modules
                   {!modulesOpen &&
                     (() => {
-                      const n = [qmsEnabled, ticketsEnabled, recurringEnabled].filter(Boolean).length;
+                      const n = [
+                        qmsEnabled,
+                        ticketsEnabled,
+                        recurringEnabled,
+                        multiSiteConfig.enabled,
+                      ].filter(Boolean).length;
                       return (
-                        <span className="normal-case font-normal text-slate-300">
+                        <span className="normal-case font-normal text-slate-300 dark:text-white/30">
                           {n > 0 ? `${n} on` : 'optional add-ons'}
                         </span>
                       );
@@ -624,6 +680,24 @@ function TeamFormModal({
                 </button>
                 {modulesOpen && (
                   <div className="space-y-2">
+                    <ModuleToggle
+                      label="Multi-Site Governance"
+                      hint="Operational multi-site dashboard, delivery registers, and master-data dropdowns (pick a company template or customize)."
+                      checked={multiSiteConfig.enabled}
+                      onChange={(checked) =>
+                        setMultiSiteConfig((prev) => ({ ...prev, enabled: checked }))
+                      }
+                    />
+                    {multiSiteConfig.enabled && (
+                      <MultiSiteConfigEditor
+                        mode={mode}
+                        value={multiSiteConfig}
+                        onChange={setMultiSiteConfig}
+                        templates={templates}
+                        onTemplateSaved={onTemplateSaved}
+                        canSaveTemplate
+                      />
+                    )}
                     <ModuleToggle
                       label="Quality (QMS) tracking"
                       hint="A configurable tracker — define your own columns to follow records through any process."
@@ -783,7 +857,7 @@ function TeamFormModal({
               )}
             </div>
 
-            <div className="sticky bottom-0 bg-white border-t border-slate-100 px-5 py-3 flex justify-end gap-2">
+            <div className="sticky bottom-0 bg-white dark:bg-[#262624] border-t border-slate-100 dark:border-white/10 px-5 py-3 flex justify-end gap-2">
               <button onClick={onClose} className="btn-ghost" disabled={saving}>
                 Cancel
               </button>
